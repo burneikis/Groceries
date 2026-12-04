@@ -1,0 +1,16 @@
+services:
+  groceries:
+    build: .
+    container_name: groceries
+    restart: unless-stopped
+    volumes:
+      - ./data:/app/data
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - DATABASE_PATH=./data/grocery.db
+    networks: [proxy]
+
+networks:
+  proxy:
+    external: true

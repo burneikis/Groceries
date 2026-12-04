@@ -6,3 +6,6 @@ frontend/node_modules
 backend/public
 frontend/coverage
 backend/coverage
+
+# Docker deploy: sqlite DB bind-mounted from ./data
+/data/
