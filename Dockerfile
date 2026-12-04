@@ -1,4 +1,4 @@
-FROM node:18-alpine AS frontend-build
+FROM node:22-alpine AS frontend-build
 
 WORKDIR /app/frontend
 COPY frontend/package*.json ./
@@ -6,14 +6,14 @@ RUN npm install
 COPY frontend/ ./
 RUN npm run build
 
-FROM node:18-alpine AS backend-build
+FROM node:22-alpine AS backend-build
 
 RUN apk add --no-cache python3 make g++
 WORKDIR /app/backend
 COPY backend/package*.json ./
 RUN npm install --production
 
-FROM node:18-alpine
+FROM node:22-alpine
 
 WORKDIR /app
 COPY backend/ ./
