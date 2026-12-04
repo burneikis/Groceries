@@ -3,6 +3,8 @@ services:
     build: .
     container_name: groceries
     restart: unless-stopped
+    ports:
+      - "3000:3000"  # direct access (PWA installs / phones without tailnet DNS); also http://groceries.lan
     volumes:
       - ./data:/app/data
     environment:
