@@ -42,6 +42,7 @@ export default function ThemeSelector() {
         <button
           key={value}
           onClick={() => setTheme(value)}
+          aria-pressed={theme === value}
           className={`
             relative flex flex-col items-center gap-2 p-4 rounded-lg border-2 transition-all
             ${

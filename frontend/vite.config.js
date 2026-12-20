@@ -1,7 +1,11 @@
+import process from 'node:process'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
+
+// The end-to-end tests run their own backend on another port.
+const apiTarget = process.env.API_PROXY_TARGET || 'http://localhost:3000'
 
 export default defineConfig({
   plugins: [
@@ -65,8 +69,8 @@ export default defineConfig({
   server: {
     host: true,
     proxy: {
-      '/api': 'http://localhost:3000',
-      '/health': 'http://localhost:3000',
+      '/api': apiTarget,
+      '/health': apiTarget,
     },
   },
 })

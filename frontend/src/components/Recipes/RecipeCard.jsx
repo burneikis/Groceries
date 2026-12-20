@@ -117,6 +117,7 @@ export default function RecipeCard({ recipe }) {
           <button
             onClick={handleDelete}
             disabled={deleting}
+            aria-label={`Delete ${recipe.name}`}
             className="p-1.5 text-gray-300 dark:text-slate-600 hover:text-red-400 dark:hover:text-red-400 transition-colors disabled:opacity-40"
           >
             {deleting

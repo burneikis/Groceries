@@ -9,6 +9,7 @@ import recipesRouter from './routes/recipes.js';
 import mealplanRouter from './routes/mealplan.js';
 import recurringRouter from './routes/recurring.js';
 import eventsRouter from './routes/events.js';
+import testingRouter from './routes/testing.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -46,6 +47,11 @@ export function createApp({ logRequests = true, publicPath } = {}) {
   app.use('/api/mealplan', mealplanRouter);
   app.use('/api/recurring', recurringRouter);
   app.use('/api/events', eventsRouter);
+
+  // Test-only: lets the end-to-end suite reset the database between tests.
+  if (process.env.E2E_RESET === 'true') {
+    app.use('/api/__e2e__', testingRouter);
+  }
 
   // Unknown API routes must 404 as JSON rather than falling through to the SPA,
   // which would hand the client an HTML body it cannot parse.
