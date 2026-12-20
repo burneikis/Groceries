@@ -80,6 +80,7 @@ export default function ItemRow({ item, categoryItemCount = 1, draggable = false
           type="text"
           value={editName}
           onChange={(e) => setEditName(e.target.value)}
+          aria-label="Item name"
           className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-slate-100 text-base focus:outline-none focus:ring-2 focus:ring-amber-400"
           autoFocus
         />
@@ -89,11 +90,13 @@ export default function ItemRow({ item, categoryItemCount = 1, draggable = false
             value={editAmount}
             onChange={(e) => setEditAmount(e.target.value)}
             placeholder="Qty"
+            aria-label="Quantity"
             className="w-24 px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-slate-100 text-base focus:outline-none focus:ring-2 focus:ring-amber-400"
           />
           <select
             value={editCategory}
             onChange={(e) => setEditCategory(e.target.value ? Number(e.target.value) : '')}
+            aria-label="Category"
             className="flex-1 px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 text-base bg-white dark:bg-slate-900 text-gray-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-400"
           >
             <option value="">No category</option>
@@ -133,6 +136,7 @@ export default function ItemRow({ item, categoryItemCount = 1, draggable = false
         <button
           {...attributes}
           {...listeners}
+          aria-label={`Reorder ${item.name}`}
           className="p-0.5 text-gray-300 dark:text-slate-600 hover:text-gray-400 dark:hover:text-slate-500 cursor-grab active:cursor-grabbing touch-none flex-shrink-0"
         >
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
@@ -143,6 +147,8 @@ export default function ItemRow({ item, categoryItemCount = 1, draggable = false
 
       <button
         onClick={handleCheck}
+        aria-label={isChecked ? `Uncheck ${item.name}` : `Check ${item.name}`}
+        aria-pressed={isChecked}
         className={`w-6 h-6 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-colors ${isChecked
           ? 'bg-amber-500 dark:bg-amber-600 border-amber-500 dark:border-amber-600'
           : 'border-gray-300 dark:border-slate-600 hover:border-amber-400 dark:hover:border-amber-500'
@@ -178,6 +184,7 @@ export default function ItemRow({ item, categoryItemCount = 1, draggable = false
 
       <button
         onClick={handleDelete}
+        aria-label={`Delete ${item.name}`}
         className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 p-1 text-gray-300 dark:text-slate-600 hover:text-red-400 dark:hover:text-red-400 active:text-red-400 transition-all"
       >
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">

@@ -147,6 +147,7 @@ export default function RecipeEditorView() {
         <div className="flex justify-start">
           <button
             onClick={() => { sessionStorage.removeItem(draftKey); navigate('/recipes') }}
+            aria-label="Back to recipes"
             className="text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-300"
           >
             <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
@@ -175,6 +176,7 @@ export default function RecipeEditorView() {
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="Recipe name"
+          aria-label="Recipe name"
           className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 text-lg font-medium focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-transparent"
           autoFocus={isNew}
         />
@@ -212,10 +214,12 @@ export default function RecipeEditorView() {
                     onChange={(e) => updateIngredient(index, 'name', e.target.value)}
                     onBlur={(e) => handleIngredientNameBlur(index, e.target.value)}
                     placeholder="Ingredient name"
+                    aria-label="Ingredient name"
                     className="flex-1 min-w-0 px-2 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-slate-100 text-base focus:outline-none focus:ring-2 focus:ring-amber-400"
                   />
                   <button
                     onClick={() => removeIngredient(index)}
+                    aria-label="Remove ingredient"
                     className="p-1 text-gray-300 dark:text-slate-600 hover:text-red-400 dark:hover:text-red-400 active:text-red-400 transition-colors flex-shrink-0"
                   >
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
@@ -228,11 +232,13 @@ export default function RecipeEditorView() {
                     type="text"
                     value={ing.amount}
                     onChange={(e) => updateIngredient(index, 'amount', e.target.value)}
+                    aria-label="Ingredient quantity"
                     placeholder="Qty"
                     className="w-20 px-2 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-slate-100 text-base text-center focus:outline-none focus:ring-2 focus:ring-amber-400"
                   />
                   <select
                     value={ing.category_id}
+                    aria-label="Ingredient category"
                     onChange={(e) =>
                       updateIngredient(index, 'category_id', e.target.value ? Number(e.target.value) : '')
                     }

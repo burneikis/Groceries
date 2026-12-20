@@ -23,6 +23,7 @@ export default function ErrorToast() {
         <p className="flex-1 text-sm text-red-800 dark:text-red-300">{error}</p>
         <button
           onClick={clearError}
+          aria-label="Dismiss error"
           className="text-red-400 dark:text-red-500 hover:text-red-600 dark:hover:text-red-300 p-1"
         >
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">

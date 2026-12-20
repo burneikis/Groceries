@@ -183,6 +183,7 @@ export default function MealPlanWizard() {
                 <button
                   key={option}
                   onClick={() => setCount(option)}
+                  aria-pressed={count === option}
                   className={`px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${count === option
                     ? 'bg-amber-500 dark:bg-amber-600 text-white'
                     : 'bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-300 border border-gray-200 dark:border-slate-700'

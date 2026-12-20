@@ -60,6 +60,7 @@ export default function CategoryRow({ category }) {
       <button
         {...attributes}
         {...listeners}
+        aria-label={`Reorder ${category.name}`}
         className="p-1 text-gray-300 dark:text-slate-600 hover:text-gray-500 dark:hover:text-slate-400 cursor-grab active:cursor-grabbing touch-none"
       >
         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
@@ -73,6 +74,7 @@ export default function CategoryRow({ category }) {
           value={editName}
           onChange={(e) => setEditName(e.target.value)}
           onBlur={handleSave}
+          aria-label="Category name"
           onKeyDown={(e) => {
             if (e.key === 'Enter') handleSave()
             if (e.key === 'Escape') {
@@ -95,6 +97,7 @@ export default function CategoryRow({ category }) {
       <button
         onClick={handleDelete}
         disabled={deleting}
+        aria-label={`Delete ${category.name}`}
         className="p-1 text-gray-300 dark:text-slate-600 hover:text-red-400 dark:hover:text-red-400 transition-colors disabled:opacity-40"
       >
         {deleting

@@ -41,9 +41,10 @@ export default function CategorySection({ category, items, defaultCollapsed = fa
   }
 
   return (
-    <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-100 dark:border-slate-700 overflow-hidden">
+    <div role="group" aria-label={category.name} className="bg-white dark:bg-slate-800 rounded-xl border border-gray-100 dark:border-slate-700 overflow-hidden">
       <button
         onClick={() => setCollapsed(!collapsed)}
+        aria-expanded={!collapsed}
         className="w-full flex items-center justify-between px-4 py-3 hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors"
       >
         <div className="flex items-center gap-2">
@@ -64,6 +65,7 @@ export default function CategorySection({ category, items, defaultCollapsed = fa
       </button>
 
       <div
+        aria-hidden={collapsed}
         className={`transition-all duration-200 ease-in-out ${
           collapsed ? 'max-h-0 overflow-hidden' : 'max-h-[2000px]'
         }`}

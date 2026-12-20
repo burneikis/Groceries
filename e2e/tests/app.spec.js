@@ -1,0 +1,108 @@
+import { test, expect, nav } from '../support/fixtures.js';
+
+test.describe('Navigation', () => {
+  test('moves between List, Recipes and Settings', async ({ page }) => {
+    // Each screen is identified by what you can do there, not by its title,
+    // so a header redesign doesn't break this.
+    await page.goto('/');
+    await expect(page.getByRole('textbox', { name: 'Item name' })).toBeVisible();
+
+    await nav(page, 'Recipes').click();
+    await expect(page).toHaveURL(/\/recipes$/);
+    await expect(page.getByRole('link', { name: /New Recipe/ })).toBeVisible();
+
+    await nav(page, 'Settings').click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(page.getByRole('textbox', { name: 'Recurring item name' })).toBeVisible();
+
+    await nav(page, 'List').click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole('textbox', { name: 'Item name' })).toBeVisible();
+  });
+
+  test('marks the current tab', async ({ page }) => {
+    await page.goto('/settings');
+    await expect(nav(page, 'Settings')).toHaveAttribute('aria-current', 'page');
+    await expect(nav(page, 'List')).not.toHaveAttribute('aria-current', 'page');
+  });
+
+  test('sends unknown addresses to the list', async ({ page }) => {
+    await page.goto('/no-such-page');
+    await expect(page).toHaveURL(/\/$/);
+  });
+});
+
+test.describe('Shared list across devices', () => {
+  test('changes on one phone show up on another without a reload', async ({ page, browser }, testInfo) => {
+    const other = await browser.newContext({
+      baseURL: testInfo.project.use.baseURL,
+      serviceWorkers: 'block',
+    });
+    const otherPage = await other.newPage();
+    try {
+      await page.goto('/');
+      await otherPage.goto('/');
+      await expect(otherPage.getByText('Your list is empty')).toBeVisible();
+      // Give the second phone's live connection a moment to open.
+      await otherPage.waitForTimeout(500);
+
+      await page.getByRole('textbox', { name: 'Item name' }).fill('Avocados');
+      await page.getByRole('textbox', { name: 'Item name' }).press('Enter');
+      await expect(otherPage.getByRole('button', { name: 'Check Avocados' })).toBeVisible();
+
+      await otherPage.getByRole('button', { name: 'Check Avocados' }).click();
+      await expect(page.getByRole('button', { name: 'Uncheck Avocados' })).toBeVisible();
+    } finally {
+      await other.close();
+    }
+  });
+});
+
+test.describe('Offline', () => {
+  test('keeps working offline and syncs when the connection is back', async ({ page, context, api }) => {
+    await api.addItem({ name: 'Butter', category: 'Dairy & Eggs' });
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: 'Check Butter' })).toBeVisible();
+
+    await context.setOffline(true);
+    await expect(page.getByText('You are offline')).toBeVisible();
+
+    await page.getByRole('textbox', { name: 'Item name' }).fill('Jam');
+    await page.getByRole('textbox', { name: 'Item name' }).press('Enter');
+    await expect(page.getByRole('button', { name: 'Check Jam' })).toBeVisible();
+    await page.getByRole('button', { name: 'Check Butter' }).click();
+    await expect(page.getByRole('button', { name: 'Uncheck Butter' })).toBeVisible();
+
+    // Nothing has reached the server yet.
+    expect((await api.items()).map((i) => i.name)).toEqual(['Butter']);
+
+    await context.setOffline(false);
+    await expect(page.getByText('You are offline')).toHaveCount(0);
+    await expect
+      .poll(async () => (await api.items()).map((i) => [i.name, Boolean(i.checked)]).sort())
+      .toEqual([
+        ['Butter', true],
+        ['Jam', false],
+      ]);
+    await expect(page.getByText(/Syncing \d+ pending change/)).toHaveCount(0);
+
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Check Jam' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Uncheck Butter' })).toBeVisible();
+  });
+});
+
+test.describe('Errors', () => {
+  test('shows a server error and lets you dismiss it', async ({ page }) => {
+    await page.route('**/api/items', (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({ status: 500, json: { error: 'Database unavailable' } })
+        : route.continue()
+    );
+    await page.goto('/');
+
+    await expect(page.getByText('Database unavailable')).toBeVisible();
+    await page.getByRole('button', { name: 'Dismiss error' }).click();
+    await expect(page.getByText('Database unavailable')).toHaveCount(0);
+  });
+});
