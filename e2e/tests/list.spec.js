@@ -5,6 +5,7 @@ import {
   dismissNextDialog,
   categoryGroup,
   itemOrder,
+  dragOnto,
 } from '../support/fixtures.js';
 
 test.describe('Grocery list', () => {
@@ -221,11 +222,7 @@ test.describe('Grocery list', () => {
     const bakery = categoryGroup(page, 'Bakery');
     await expect.poll(() => itemOrder(bakery)).toEqual(['Bread', 'Rolls']);
 
-    // Keyboard dragging: pick up, move down one, drop.
-    await bakery.getByRole('button', { name: 'Reorder Bread' }).focus();
-    await page.keyboard.press('Space');
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('Space');
+    await dragOnto(page, bakery.getByRole('button', { name: 'Reorder Bread' }), bakery.getByRole('button', { name: 'Reorder Rolls' }));
 
     await expect.poll(() => itemOrder(bakery)).toEqual(['Rolls', 'Bread']);
     await page.reload();

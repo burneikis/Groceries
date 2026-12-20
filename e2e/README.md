@@ -65,7 +65,7 @@ test in the same change.
 - Clear all ticked items (confirm and cancel)
 - Collapse and expand a section
 - A repeated item lands next to the first one
-- Drag to reorder items (keyboard drag)
+- Drag to reorder items
 - The list survives a reload
 
 **Recipes** (`recipes.spec.js`)

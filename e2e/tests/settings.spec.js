@@ -5,6 +5,7 @@ import {
   dismissNextDialog,
   categoryGroup,
   nav,
+  dragOnto,
 } from '../support/fixtures.js';
 
 const html = (page) => page.locator('html');
@@ -168,7 +169,7 @@ test.describe('Settings: categories', () => {
     await page.goto('/settings');
 
     await categoryRow(page, 'Beverages').getByText('Beverages', { exact: true }).click();
-    const input = page.getByRole('textbox', { name: 'Category name' });
+    const input = page.getByRole('textbox', { name: 'Category name', exact: true });
     await input.fill('Drinks');
     await input.press('Enter');
     await expect(page.getByRole('button', { name: 'Delete Drinks' })).toBeVisible();
@@ -182,8 +183,8 @@ test.describe('Settings: categories', () => {
   test('Escape cancels a rename', async ({ page, api }) => {
     await page.goto('/settings');
     await categoryRow(page, 'Snacks').getByText('Snacks', { exact: true }).click();
-    await page.getByRole('textbox', { name: 'Category name' }).fill('Treats');
-    await page.getByRole('textbox', { name: 'Category name' }).press('Escape');
+    await page.getByRole('textbox', { name: 'Category name', exact: true }).fill('Treats');
+    await page.getByRole('textbox', { name: 'Category name', exact: true }).press('Escape');
 
     await expect(categoryRow(page, 'Snacks').getByText('Snacks', { exact: true })).toBeVisible();
     expect((await api.categories()).map((c) => c.name)).toContain('Snacks');
@@ -212,11 +213,11 @@ test.describe('Settings: categories', () => {
     await api.addItem({ name: 'Steak', category: 'Meat & Seafood' });
     await page.goto('/settings');
 
-    // Keyboard dragging: pick up, move down one, drop.
-    await page.getByRole('button', { name: 'Reorder Fruit & Vegetables' }).focus();
-    await page.keyboard.press('Space');
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('Space');
+    await dragOnto(
+      page,
+      page.getByRole('button', { name: 'Reorder Fruit & Vegetables' }),
+      page.getByRole('button', { name: 'Reorder Meat & Seafood' })
+    );
 
     await expect.poll(async () => (await categoryOrder(page)).slice(0, 2)).toEqual([
       'Meat & Seafood',

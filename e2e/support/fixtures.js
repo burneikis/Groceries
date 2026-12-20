@@ -128,3 +128,17 @@ export async function itemOrder(scope) {
 export function nav(page, name) {
   return page.getByRole('navigation').getByRole('link', { name, exact: true });
 }
+
+/**
+ * Drag one handle down onto another with the mouse, in small steps so the
+ * drag library sees a real drag.
+ */
+export async function dragOnto(page, handle, target) {
+  const from = await handle.boundingBox();
+  const to = await target.boundingBox();
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2 + 10, { steps: 5 });
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2 + 4, { steps: 15 });
+  await page.mouse.up();
+}
