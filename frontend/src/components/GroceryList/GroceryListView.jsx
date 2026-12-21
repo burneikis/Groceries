@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import useStore from '../../store/useStore'
 import useScrolledPast from '../../hooks/useScrolledPast'
-import { aisleHue } from '../../utils/aisles'
+import { aisleHue, NO_AISLE_LABEL } from '../../utils/aisles'
 import AddItemForm from './AddItemForm'
 import AisleBar from './AisleBar'
 import CategorySection from './CategorySection'
@@ -50,7 +50,7 @@ export default function GroceryListView() {
 
   const sections = [
     ...(uncategorized.length > 0
-      ? [{ category: { id: null, name: 'No aisle' }, items: uncategorized }]
+      ? [{ category: { id: null, name: NO_AISLE_LABEL }, items: uncategorized }]
       : []),
     ...grouped,
   ]

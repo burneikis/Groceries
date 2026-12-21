@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import useStore from '../../store/useStore'
 import { itemsApi } from '../../services/api'
 import { namesMatch } from '../../utils/names'
-import { aisleHue } from '../../utils/aisles'
+import { aisleHue, NO_AISLE_LABEL } from '../../utils/aisles'
 import { PlusIcon, UpDownIcon } from '../Icons'
 import { Spinner } from '../LoadingSpinner'
 
@@ -53,7 +53,7 @@ export default function AddItemForm() {
   const aisleName =
     aisle === undefined
       ? 'Auto'
-      : (categories.find((c) => c.id === aisle)?.name ?? 'No aisle')
+      : (categories.find((c) => c.id === aisle)?.name ?? NO_AISLE_LABEL)
 
   const cycleAisle = () => {
     const ids = categories.map((c) => c.id)

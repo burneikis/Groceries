@@ -189,7 +189,7 @@ test.describe('Settings: categories', () => {
     expect((await api.categories()).map((c) => c.name)).toContain('Snacks');
   });
 
-  test('deleting an aisle moves its items to No aisle', async ({ page, api }) => {
+  test('deleting an aisle moves its items to idk', async ({ page, api }) => {
     await api.addItem({ name: 'Bin bags', category: 'Household Items' });
     await page.goto('/settings');
 
@@ -203,7 +203,7 @@ test.describe('Settings: categories', () => {
 
     await nav(page, 'List').click();
     await expect(
-      categoryGroup(page, 'No aisle').getByRole('button', { name: 'Check Bin bags' })
+      categoryGroup(page, 'idk').getByRole('button', { name: 'Check Bin bags' })
     ).toBeVisible();
   });
 

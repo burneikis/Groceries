@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import useStore from '../../store/useStore'
-import { aisleHue } from '../../utils/aisles'
+import { aisleHue, NO_AISLE_LABEL } from '../../utils/aisles'
 import { BinIcon, GripIcon } from '../Icons'
 import { Spinner } from '../LoadingSpinner'
 
@@ -43,7 +43,7 @@ export default function CategoryRow({ category, count = 0 }) {
   }
 
   const handleDelete = async () => {
-    if (!window.confirm(`Delete the "${category.name}" aisle? Anything in it moves to No aisle.`)) return
+    if (!window.confirm(`Delete the "${category.name}" aisle? Anything in it moves to "${NO_AISLE_LABEL}".`)) return
     setDeleting(true)
     try {
       await deleteCategory(category.id)

@@ -126,7 +126,7 @@ describe('deleting', () => {
     await user.click(deleteButton());
 
     expect(window.confirm).toHaveBeenCalledWith(
-      'Delete the "Dairy & Eggs" aisle? Anything in it moves to No aisle.'
+      'Delete the "Dairy & Eggs" aisle? Anything in it moves to "idk".'
     );
     expect(deleteCategory).toHaveBeenCalledWith(1);
   });

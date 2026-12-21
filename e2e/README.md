@@ -40,7 +40,7 @@ code, API and database still say `category`.
 | Drag handle on an item | `Reorder <name>` |
 | List section for an aisle | group named `<aisle>`, header button with `aria-expanded` |
 | Add item fields | `Item name`, `Quantity`, button `Add quantity` |
-| Item edit sheet | `Item name`, `Quantity`, `Note`, aisle chips (radios named after each aisle, plus `No aisle`) |
+| Item edit sheet | `Item name`, `Quantity`, `Note`, aisle chips (radios named after each aisle, plus `idk` for no aisle) |
 | Recipe editor delete | `Delete recipe` |
 | Recipe editor | `Back to recipes`, `Recipe name`, `Ingredient name`, `Ingredient quantity`, `Ingredient aisle`, `Remove ingredient` |
 | Settings aisles | `New aisle name`, `Aisle name`, `Reorder <name>`, `Delete <name>` |
@@ -61,7 +61,7 @@ test in the same change.
 **Grocery list** (`list.spec.js`)
 - Empty state
 - Add an item with the button, with Enter, and with a quantity
-- Unknown items go under No aisle; learned items go to their aisle
+- Unknown items go under idk (no aisle); learned items go to their aisle
 - Sections follow the aisle order
 - Tick off and untick; ticked items drop to the bottom of their section
 - Edit an item's name, quantity and aisle; cancel an edit
@@ -100,7 +100,7 @@ test in the same change.
 - Recurring items: empty hint, add with quantity and aisle, learned
   aisle, duplicate refused, edit, cancel edit, delete
 - Aisles: default order, add, rename (list follows), Escape cancels,
-  delete moves items to No aisle, drag to reorder (list follows)
+  delete moves items to idk, drag to reorder (list follows)
 
 **App** (`app.spec.js`)
 - Bottom navigation, current tab marked, unknown address goes to the list

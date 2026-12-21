@@ -16,6 +16,9 @@ export const AISLE_HUES = [
   '#F07167', // coral
 ]
 
+/** What the app calls the place for items with no aisle (shown lower case). */
+export const NO_AISLE_LABEL = 'idk'
+
 /** Grey for items with no category. */
 export const NO_AISLE_HUE = '#8A8F98'
 

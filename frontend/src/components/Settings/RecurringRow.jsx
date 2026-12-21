@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import useStore from '../../store/useStore'
-import { aisleHue } from '../../utils/aisles'
+import { aisleHue, NO_AISLE_LABEL } from '../../utils/aisles'
 import { BinIcon } from '../Icons'
 import { Spinner } from '../LoadingSpinner'
 import RecurringForm from './RecurringForm'
@@ -58,7 +58,7 @@ export default function RecurringRow({ recurring }) {
           {recurring.name}
           {recurring.amount && <span className="ml-1.5 text-mute font-normal">{recurring.amount}</span>}
         </span>
-        <span className="text-xs text-mute truncate max-w-[40%]">{categoryName ?? 'No aisle'}</span>
+        <span className="text-xs text-mute truncate max-w-[40%]">{categoryName ?? NO_AISLE_LABEL}</span>
       </button>
 
       <button

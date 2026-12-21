@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { aisleHue } from '../../utils/aisles'
+import { aisleHue, NO_AISLE_LABEL } from '../../utils/aisles'
 
 /**
  * Pick one aisle (category) from a row of coloured chips (radio buttons underneath,
@@ -17,7 +17,7 @@ export default function CategoryChips({
   value,
   onChange,
   label = 'Aisle',
-  noneLabel = 'No aisle',
+  noneLabel = NO_AISLE_LABEL,
 }) {
   const name = useId()
   const options = [...categories.map((c) => ({ id: c.id, name: c.name })), { id: '', name: noneLabel }]

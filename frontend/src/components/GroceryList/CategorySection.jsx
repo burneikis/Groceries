@@ -51,7 +51,11 @@ export default function CategorySection({ category, items, defaultCollapsed = fa
         className="w-full flex items-center gap-2.5 h-9 text-left"
       >
         <span aria-hidden className="w-2 h-2 rounded-full flex-none" style={{ background: hue }} />
-        <span className="flex-1 text-xs font-semibold tracking-[0.08em] uppercase text-mute">
+        <span
+          className={`flex-1 text-xs font-semibold text-mute ${
+            category.id === null ? 'tracking-normal' : 'tracking-[0.08em] uppercase'
+          }`}
+        >
           {category.name}
         </span>
         <span className="text-xs font-semibold text-mute tabular-nums">{uncheckedItems.length}</span>

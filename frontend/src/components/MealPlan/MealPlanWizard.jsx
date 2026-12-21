@@ -5,7 +5,7 @@ import LoadingSpinner, { Spinner } from '../LoadingSpinner'
 import { CheckIcon, CloseIcon } from '../Icons'
 import { sortRecurring } from '../../utils/recurring'
 import { normalizeName } from '../../utils/names'
-import { AISLE_HUES, aisleHue } from '../../utils/aisles'
+import { AISLE_HUES, NO_AISLE_LABEL, aisleHue } from '../../utils/aisles'
 import {
   DRAFT_KEY,
   buildReviewList,
@@ -174,7 +174,7 @@ export default function MealPlanWizard() {
   })
   const reviewGroups = [
     ...categories.map((c) => ({ id: c.id, name: c.name })),
-    { id: null, name: 'No aisle' },
+    { id: null, name: NO_AISLE_LABEL },
   ]
     .map((group) => ({
       ...group,
@@ -398,7 +398,11 @@ export default function MealPlanWizard() {
 
           {reviewGroups.map((group) => (
             <div key={group.id ?? 'none'} className="mt-4">
-              <h2 className="flex items-center gap-2 h-[26px] text-xs font-semibold tracking-[0.08em] uppercase text-mute">
+              <h2
+                className={`flex items-center gap-2 h-[26px] text-xs font-semibold text-mute ${
+                  group.id === null ? 'tracking-normal' : 'tracking-[0.08em] uppercase'
+                }`}
+              >
                 <span aria-hidden className="w-2 h-2 rounded-full" style={{ background: aisleHue(group.id) }} />
                 {group.name}
               </h2>
