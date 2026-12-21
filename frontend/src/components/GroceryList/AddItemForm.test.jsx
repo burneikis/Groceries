@@ -119,4 +119,29 @@ describe('AddItemForm', () => {
     await user.type(nameInput(), 'Eggs{Enter}');
     expect(createItem).toHaveBeenCalledTimes(2);
   });
+
+  it('files the item in the aisle picked from the picker', async () => {
+    useStore.setState({ categories: [{ id: 3, name: 'Bakery' }, { id: 8, name: 'Dairy & Eggs' }] });
+    const user = userEvent.setup();
+    render(<AddItemForm />);
+
+    await user.type(nameInput(), 'Rolls');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Aisle for Rolls' }), 'Bakery');
+    await user.click(addButton());
+
+    expect(createItem).toHaveBeenCalledWith({ name: 'Rolls', amount: undefined, category_id: 3 });
+  });
+
+  it('leaves the aisle to the app when the picker stays on Automatic', async () => {
+    useStore.setState({ categories: [{ id: 3, name: 'Bakery' }] });
+    const user = userEvent.setup();
+    render(<AddItemForm />);
+
+    await user.type(nameInput(), 'Rolls');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Aisle for Rolls' }), 'Bakery');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Aisle for Rolls' }), '');
+    await user.click(addButton());
+
+    expect(createItem).toHaveBeenCalledWith({ name: 'Rolls', amount: undefined });
+  });
 });
