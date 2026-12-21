@@ -160,3 +160,18 @@ describe('sync queue', () => {
     expect(entry.tempId).toBe(-123);
   });
 });
+
+describe('a connection lost while the app was in the background', () => {
+  it('reopens the database and carries on', async () => {
+    await db.saveItems([{ id: 1, name: 'Milk' }]);
+
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    // Safari closes the connection under a suspended app.
+    (await db.getDBForTests()).close();
+
+    expect(await db.getItems()).toEqual([{ id: 1, name: 'Milk' }]);
+    await db.addToSyncQueue({ action: 'items.delete', data: { id: 1 } });
+    expect(await db.countSyncQueue()).toBe(1);
+    expect(warn).toHaveBeenCalledWith('[DB] Connection lost, reopening:', expect.anything());
+  });
+});

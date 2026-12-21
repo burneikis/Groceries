@@ -858,3 +858,202 @@ describe('clearError', () => {
     expect(state().error).toBeNull();
   });
 });
+
+describe('shopping on a patchy connection', () => {
+  /** A request that never answers, like one bar of signal. */
+  const hang = () => new Promise(() => {});
+
+  it('saves a change before sending it, so a killed app does not lose it', async () => {
+    useStore.setState({ items: [{ id: 1, name: 'Milk', checked: 0 }] });
+    itemsApi.toggleCheck.mockImplementation(hang);
+
+    state().toggleItemCheck(1, true); // the app is killed while this is in the air
+    await vi.waitFor(() => expect(itemsApi.toggleCheck).toHaveBeenCalled());
+
+    const queue = await db.getSyncQueue();
+    expect(queue).toHaveLength(1);
+    expect(queue[0]).toMatchObject({
+      action: 'items.toggleCheck',
+      data: { id: 1, checked: true },
+      changeId: itemsApi.toggleCheck.mock.calls[0][2],
+    });
+  });
+
+  it('takes the change off the queue once the server has it', async () => {
+    useStore.setState({ items: [{ id: 1, name: 'Milk', checked: 0 }] });
+    itemsApi.toggleCheck.mockResolvedValue({});
+
+    await state().toggleItemCheck(1, true);
+
+    expect(await db.getSyncQueue()).toHaveLength(0);
+    expect(state().pendingSyncs).toBe(0);
+  });
+
+  it('keeps a later change behind earlier ones that are still waiting', async () => {
+    // Offline: tick the milk. Back online: untick it before the queue is sent.
+    useStore.setState({ items: [{ id: 1, name: 'Milk', checked: 0 }] });
+    itemsApi.toggleCheck.mockRejectedValueOnce(offline());
+    await state().toggleItemCheck(1, true);
+
+    itemsApi.toggleCheck.mockResolvedValue({});
+    await state().toggleItemCheck(1, false);
+
+    // The untick did not overtake the tick: both wait, in order.
+    expect(itemsApi.toggleCheck).toHaveBeenCalledTimes(1);
+    const queue = await db.getSyncQueue();
+    expect(queue.map((e) => e.data.checked)).toEqual([true, false]);
+    expect(state().items[0].checked).toBe(0);
+  });
+
+  it('shows a new item straight away, before the server answers', async () => {
+    itemsApi.create.mockImplementation(hang);
+
+    state().createItem({ name: 'Bread' });
+    await vi.waitFor(() => expect(state().items).toHaveLength(1));
+
+    expect(state().items[0]).toMatchObject({ name: 'Bread', checked: 0 });
+    expect(state().items[0].id).toBeLessThan(0);
+  });
+
+  it('swaps the placeholder for the saved item when the server answers', async () => {
+    itemsApi.create.mockResolvedValue({ id: 8, name: 'Bread', checked: 0 });
+
+    await state().createItem({ name: 'Bread' });
+
+    expect(state().items.map((i) => i.id)).toEqual([8]);
+    expect((await db.getItems()).map((i) => i.id)).toEqual([8]);
+  });
+
+  it('removes the placeholder if the server refuses the item', async () => {
+    itemsApi.create.mockRejectedValue(new ApiError(400, 'Item name is required'));
+
+    await expect(state().createItem({ name: ' ' })).rejects.toThrow();
+
+    expect(state().items).toEqual([]);
+    expect(await db.getItems()).toEqual([]);
+  });
+
+  it('queues a tick on an item whose add has not reached the server yet', async () => {
+    itemsApi.create.mockRejectedValue(offline());
+    const bread = await state().createItem({ name: 'Bread' });
+
+    itemsApi.toggleCheck.mockResolvedValue({});
+    await state().toggleItemCheck(bread.id, true);
+
+    // Never sent with a placeholder id (the server would answer "not found").
+    expect(itemsApi.toggleCheck).not.toHaveBeenCalled();
+    expect((await db.getSyncQueue()).map((e) => e.action)).toEqual(['items.create', 'items.toggleCheck']);
+  });
+
+  it('sends the item as it was before an edit, for the server\'s merge', async () => {
+    useStore.setState({ items: [{ id: 1, name: 'Milk', amount: '1', category_id: 8, checked: 0 }] });
+    itemsApi.update.mockRejectedValue(offline());
+
+    await state().updateItem(1, { name: 'Milk', amount: '2', category_id: 8 });
+
+    const [entry] = await db.getSyncQueue();
+    expect(entry.data.base).toEqual({ name: 'Milk', description: null, amount: '1', category_id: 8 });
+    expect(itemsApi.update.mock.calls[0][3]).toEqual(entry.data.base);
+  });
+
+  it('shows the saved list at once while the server is slow', async () => {
+    await db.saveItems([{ id: 1, name: 'Milk', checked: 0 }]);
+    itemsApi.getAll.mockImplementation(hang);
+
+    state().fetchItems();
+
+    await vi.waitFor(() => expect(state().items).toHaveLength(1));
+    expect(state().loading.items).toBe(false);
+  });
+
+  it('does not let a fetch wipe out changes still waiting to be sent', async () => {
+    itemsApi.create.mockRejectedValue(offline());
+    await state().createItem({ name: 'Bread' });
+
+    // The signal half returns: the list loads, but the add has not gone yet.
+    itemsApi.getAll.mockResolvedValue([{ id: 1, name: 'Milk', checked: 0 }]);
+    await state().fetchItems();
+
+    expect(state().items.map((i) => i.name)).toEqual(['Bread']);
+    expect((await db.getItems()).map((i) => i.name)).toEqual(['Bread']);
+  });
+
+  it('ignores a fetch that started before a change made here', async () => {
+    useStore.setState({ items: [{ id: 1, name: 'Milk', checked: 0 }] });
+    let answer;
+    itemsApi.getAll.mockImplementation(() => new Promise((r) => { answer = r; }));
+    itemsApi.toggleCheck.mockResolvedValue({});
+
+    const fetching = state().fetchItems();
+    await vi.waitFor(() => expect(answer).toBeTypeOf('function'));
+    await state().toggleItemCheck(1, true);
+    answer([{ id: 1, name: 'Milk', checked: 0 }]); // the old copy arrives late
+    await fetching;
+
+    expect(state().items[0].checked).toBe(1);
+  });
+
+  it('tells you when a change made offline could not be saved', async () => {
+    useStore.setState({ items: [{ id: 1, name: 'Milk', checked: 0 }] });
+    itemsApi.delete.mockRejectedValueOnce(offline());
+    await state().deleteItem(1);
+
+    itemsApi.delete.mockRejectedValue(new ApiError(403, 'Not allowed'));
+    for (const api of [itemsApi, categoriesApi, recipesApi, recurringApi]) api.getAll.mockResolvedValue([]);
+    await state().resync();
+
+    expect(state().error).toBe("A change you made offline couldn't be saved: Not allowed");
+  });
+
+  it('catches up with other phones after sending what was queued', async () => {
+    itemsApi.toggleCheck.mockRejectedValueOnce(offline());
+    useStore.setState({ items: [{ id: 1, name: 'Milk', checked: 0 }] });
+    await state().toggleItemCheck(1, true);
+
+    itemsApi.toggleCheck.mockResolvedValue({});
+    itemsApi.getAll.mockResolvedValue([
+      { id: 1, name: 'Milk', checked: 1 },
+      { id: 2, name: 'Eggs', checked: 0 }, // added on the other phone meanwhile
+    ]);
+    categoriesApi.getAll.mockResolvedValue([]);
+    recipesApi.getAll.mockResolvedValue([]);
+    recurringApi.getAll.mockResolvedValue([]);
+
+    await state().resync();
+
+    expect(state().items.map((i) => i.name).sort()).toEqual(['Eggs', 'Milk']);
+    expect(await db.getSyncQueue()).toHaveLength(0);
+  });
+
+  it('adds an item it hears an update for but never heard created', async () => {
+    await state().handleRemoteChange({ type: 'item-updated', data: { id: 5, name: 'Eggs', checked: 1 } });
+    expect(state().items.map((i) => i.id)).toEqual([5]);
+  });
+
+  it('keeps unsaved items when another phone reorders the list', async () => {
+    useStore.setState({ items: [{ id: -5, name: 'Bread', checked: 0 }] });
+    await state().handleRemoteChange({
+      type: 'items-reordered',
+      data: [{ id: 1, name: 'Milk', checked: 0, position_in_list: 1 }],
+    });
+    expect(state().items.map((i) => i.name).sort()).toEqual(['Bread', 'Milk']);
+  });
+
+  it('points items at a new aisle\'s real id once it is saved', async () => {
+    categoriesApi.create.mockRejectedValue(offline());
+    const aisle = await state().createCategory('Snacks');
+    itemsApi.create.mockRejectedValue(offline());
+    await state().createItem({ name: 'Crisps', category_id: aisle.id });
+
+    categoriesApi.create.mockResolvedValue({ id: 30, name: 'Snacks', sort_order: 11 });
+    itemsApi.create.mockResolvedValue({ id: 31, name: 'Crisps', category_id: 30, checked: 0 });
+    for (const api of [itemsApi, categoriesApi, recipesApi, recurringApi]) api.getAll.mockImplementation(hang);
+
+    state().resync();
+    await vi.waitFor(async () => expect(await db.getSyncQueue()).toHaveLength(0));
+
+    expect(itemsApi.create).toHaveBeenLastCalledWith({ name: 'Crisps', category_id: 30 }, expect.any(String));
+    expect(state().categories.find((c) => c.name === 'Snacks').id).toBe(30);
+    expect(state().items).toEqual([expect.objectContaining({ id: 31, category_id: 30 })]);
+  });
+});

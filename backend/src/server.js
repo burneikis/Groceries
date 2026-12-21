@@ -2,6 +2,7 @@ import dotenv from 'dotenv';
 import { createApp } from './app.js';
 import { initializeDatabase, closeDatabase } from './db/database.js';
 import { seedCategories } from './db/seed.js';
+import { pruneProcessedChanges } from './services/idempotency.js';
 
 dotenv.config();
 
@@ -11,6 +12,7 @@ const DATABASE_PATH = process.env.DATABASE_PATH || './data/grocery.db';
 try {
   initializeDatabase(DATABASE_PATH);
   seedCategories();
+  pruneProcessedChanges();
 } catch (error) {
   console.error('Failed to initialize database:', error);
   process.exit(1);

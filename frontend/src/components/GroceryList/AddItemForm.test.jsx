@@ -108,6 +108,18 @@ describe('AddItemForm', () => {
     expect(createItem).toHaveBeenCalledTimes(1);
   });
 
+  it('clears the field at once so the next item can be typed while the last is sending', async () => {
+    createItem.mockReturnValue(new Promise(() => {})); // one bar of signal
+    const user = userEvent.setup();
+    render(<AddItemForm />);
+
+    await user.type(nameInput(), 'Milk{Enter}');
+    expect(nameInput()).toHaveValue('');
+
+    await user.type(nameInput(), 'Eggs{Enter}');
+    expect(createItem).toHaveBeenCalledTimes(2);
+  });
+
   it('files the item in the aisle picked from the picker', async () => {
     useStore.setState({ categories: [{ id: 3, name: 'Bakery' }, { id: 8, name: 'Dairy & Eggs' }] });
     const user = userEvent.setup();

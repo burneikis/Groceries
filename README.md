@@ -209,6 +209,19 @@ Groceries/
 - `PUT /api/recurring/:id` - Update a recurring item
 - `DELETE /api/recurring/:id` - Delete a recurring item
 
+## Sync on a patchy connection
+
+The app is built to be used in a shop where the signal comes and goes.
+
+- **Every change is saved on the phone first.** It goes into a queue in IndexedDB before it is sent, and leaves the queue only once the server has answered. A change survives the app being closed, reloaded or suspended by iOS mid-request.
+- **Changes go out in the order they were made.** While anything is waiting, new changes wait behind it.
+- **Retries are safe.** Every write carries a `changeId`. The server keeps the answer to each `changeId` for 7 days (`processed_changes` table) and answers a repeat with the stored answer (header `Idempotent-Replay: true`) instead of writing again. So when a request reached the server but the answer was lost, the retry does not add a second item. Any client that writes must use a new `changeId` for each write.
+- **Slow counts as offline.** Requests give up after 10 seconds. A shop Wi-Fi login page, or a 502/503/504 from the proxy, also counts as "not reached" and the change is retried.
+- **The queue keeps retrying**, with growing waits up to 30 seconds, and at once when the phone comes online or the app comes back to the front.
+- **The live stream is watched.** The server sends a `ping` event every 20 seconds. If none arrives for 45 seconds, or the app was in the background for more than 5 seconds, or the phone comes back online, the app opens a new stream and fetches everything, so changes made on other phones meanwhile show up.
+- **Edits merge by field.** An item edit carries `base`, the item as it was before the edit. Fields the edit did not change keep the server's current value, so an old offline edit of the amount does not undo another phone's newer change of the aisle.
+- The service worker caches only the app itself, never API answers.
+
 ## Environment Variables
 
 ### Backend (.env)

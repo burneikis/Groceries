@@ -10,9 +10,15 @@ import {
 import * as db from '../services/db';
 import {
   createTempId,
+  discardQueued,
+  isSyncing,
+  isTempId,
   processQueue,
   queueMutation,
-  startSyncListener,
+  recordCreated,
+  refersToUnsavedRecord,
+  sendQueued,
+  startSyncLoop,
 } from '../services/sync';
 import LiveUpdatesService from '../services/liveUpdates';
 import { positionForToggle, sortItems } from '../utils/sortItems';
@@ -27,7 +33,30 @@ const isOfflineError = (error) => error instanceof NetworkError;
 /** How long a changeId is remembered so its SSE echo can be ignored. */
 const ECHO_WINDOW_MS = 30000;
 
+/** The editable fields of an item, as sent with an edit for the server's merge. */
+const itemBase = (item) =>
+  item && {
+    name: item.name ?? null,
+    description: item.description ?? null,
+    amount: item.amount ?? null,
+    category_id: item.category_id ?? null,
+  };
+
+/** Say what happened to changes the server would not take. */
+const describeDropped = (dropped) => {
+  const n = dropped.length;
+  const what = n === 1 ? 'A change you made offline' : `${n} changes you made offline`;
+  return `${what} couldn't be saved: ${dropped[0].reason}`;
+};
+
 const useStore = create((set, get) => {
+  /** Runs the queue; set up by initOfflineSupport. */
+  let syncLoop = null;
+  /** Counts local changes, so a fetch that raced one can be told apart. */
+  let localChanges = 0;
+  /** The resync in progress, so overlapping triggers share it. */
+  let resyncing = null;
+
   /**
    * Runs a mutation with a consistent offline story.
    *
@@ -44,24 +73,94 @@ const useStore = create((set, get) => {
   const mutate = async ({ optimistic, remote, offline, queue, revert }) => {
     const changeId = get().generateChangeId();
     get().trackOwnChange(changeId); // Track before the call to avoid an echo race
+    localChanges++;
 
     await optimistic?.();
 
+    // Outbox first: the change is saved before it is sent, so it survives
+    // the app being killed or reloaded mid-request. If earlier changes are
+    // still waiting, this one waits behind them so the server sees them in
+    // the order they were made.
+    let entryId = null;
+    let described = null;
+    let waiting = false;
+    if (queue) {
+      waiting = isSyncing() || (await db.countSyncQueue()) > 0;
+      described = queue();
+      entryId = await queueMutation(described.action, described.data, described.tempId, changeId);
+      waiting ||= refersToUnsavedRecord(described.action, described.data);
+      await get().refreshPendingSyncs();
+    }
+
+    const keepLocally = async (retryLater) => {
+      const result = await offline?.();
+      if (retryLater) syncLoop?.retryLater();
+      else syncLoop?.nudge();
+      return result;
+    };
+
+    if (waiting) return keepLocally(false);
+
     try {
-      return await remote(changeId);
+      const result = entryId == null
+        ? await remote(changeId)
+        : await sendQueued(entryId, () => remote(changeId));
+      if (described?.tempId != null && result?.id != null) {
+        await recordCreated(described.tempId, result.id);
+      }
+      if (entryId != null) await get().refreshPendingSyncs();
+      return result;
     } catch (error) {
       if (!isOfflineError(error)) {
+        if (entryId != null) {
+          await discardQueued(entryId);
+          await get().refreshPendingSyncs();
+        }
         await revert?.(error);
         throw error;
       }
+      return keepLocally(true);
+    }
+  };
 
-      const result = await offline?.();
-      if (queue) {
-        const { action, data, tempId } = queue();
-        await queueMutation(action, data, tempId);
-        await get().refreshPendingSyncs();
-      }
-      return result;
+  /**
+   * A record made offline has been saved and has its real id: put the real
+   * record in place of the placeholder, and point anything that referred to
+   * the placeholder at the real id.
+   */
+  const replaceCreated = async (action, tempId, record) => {
+    if (action === 'items.create') {
+      const temp = get().items.find((i) => i.id === tempId);
+      // Keep a tick made while the add was still waiting.
+      const saved = temp ? { ...record, checked: temp.checked } : record;
+      set((s) => ({
+        items: sortItems([...s.items.filter((i) => i.id !== tempId && i.id !== record.id), saved]),
+      }));
+      await db.deleteItemLocal(tempId);
+      await db.saveItem(saved);
+    } else if (action === 'categories.create') {
+      const swap = (r) => (r.category_id === tempId ? { ...r, category_id: record.id } : r);
+      set((s) => ({
+        categories: s.categories.map((c) => (c.id === tempId ? { ...c, ...record } : c)),
+        items: s.items.map(swap),
+        recurringItems: s.recurringItems.map(swap),
+        recipes: s.recipes.map((r) => ({ ...r, ingredients: r.ingredients?.map(swap) })),
+      }));
+      await Promise.all([
+        persistCategories(),
+        db.saveItems(get().items),
+        db.saveRecurringItems(get().recurringItems),
+        db.saveRecipes(get().recipes),
+      ]);
+    } else if (action === 'recipes.create') {
+      set((s) => ({
+        recipes: [...s.recipes.filter((r) => r.id !== tempId && r.id !== record.id), record],
+      }));
+      await db.deleteRecipeLocal(tempId);
+      await db.saveRecipe(record);
+    } else if (action === 'recurring.create') {
+      await removeRecurring(tempId);
+      await putRecurring(record);
     }
   };
 
@@ -103,9 +202,29 @@ const useStore = create((set, get) => {
    * @param {() => Promise<object[]>} readLocal
    */
   const fetchCollection = async (key, fetchRemote, saveLocal, readLocal) => {
-    set((s) => ({ loading: { ...s.loading, [key]: true } }));
+    // Show the saved copy at once. In a shop with one bar of signal the
+    // request can take a while, and the list should not sit empty meanwhile.
+    if (get()[key].length === 0) {
+      const cached = await readLocal().catch(() => []);
+      if (cached.length > 0 && get()[key].length === 0) set({ [key]: cached });
+    }
+    set((s) => ({ loading: { ...s.loading, [key]: s[key].length === 0 } }));
+
+    const changesBefore = localChanges;
     try {
       const data = await fetchRemote();
+
+      // Changes made here that the server has not seen yet (or that were
+      // made while this request was out) would vanish under the server's
+      // copy. Keep what is on screen; the catch-up after the queue is sent
+      // brings the server's side in.
+      const pending = isSyncing() || (await db.countSyncQueue()) > 0;
+      if (pending || localChanges !== changesBefore) {
+        set((s) => ({ loading: { ...s.loading, [key]: false } }));
+        if (pending) syncLoop?.nudge();
+        return;
+      }
+
       await saveLocal(data);
       set((s) => ({ [key]: data, loading: { ...s.loading, [key]: false } }));
     } catch (error) {
@@ -116,6 +235,27 @@ const useStore = create((set, get) => {
       const cached = await readLocal();
       set((s) => ({ [key]: cached, loading: { ...s.loading, [key]: false } }));
     }
+  };
+
+  /** Fetch every collection from the server. */
+  const fetchAll = () => {
+    const { fetchCategories, fetchItems, fetchRecipes, fetchRecurringItems } = get();
+    return Promise.all([fetchCategories(), fetchItems(), fetchRecipes(), fetchRecurringItems()]);
+  };
+
+  /**
+   * Send whatever is queued. Once nothing is left, fetch the server's copy,
+   * so changes made on other phones meanwhile show up.
+   */
+  const flush = async () => {
+    const result = await processQueue({
+      trackOwnChange: get().trackOwnChange,
+      onCreated: replaceCreated,
+    });
+    if (result.dropped?.length > 0) set({ error: describeDropped(result.dropped) });
+    if (result.synced > 0 && result.remaining === 0) await fetchAll();
+    await get().refreshPendingSyncs();
+    return result;
   };
 
   return {
@@ -146,30 +286,44 @@ const useStore = create((set, get) => {
       window.addEventListener('online', updateOnlineStatus);
       window.addEventListener('offline', updateOnlineStatus);
 
-      const { trackOwnChange, refreshPendingSyncs } = get();
+      // Ask iOS not to clear this app's saved list and queue when space runs low.
+      navigator.storage?.persist?.().catch(() => {});
+      // Older versions kept stale API answers in a service-worker cache.
+      globalThis.caches?.delete('api-cache').catch(() => {});
 
-      /** Pull fresh server state after a flush so temp ids are replaced. */
-      const afterSync = async ({ synced }) => {
-        if (synced > 0) {
-          const { fetchCategories, fetchItems, fetchRecipes, fetchRecurringItems } = get();
-          await Promise.all([fetchCategories(), fetchItems(), fetchRecipes(), fetchRecurringItems()]);
-        }
-        await refreshPendingSyncs();
-      };
+      syncLoop = startSyncLoop(flush);
 
-      const stopSyncListener = startSyncListener(afterSync, trackOwnChange);
-
-      // Flush anything left over from a previous session.
-      refreshPendingSyncs()
-        .then(() => (get().pendingSyncs > 0 ? processQueue(trackOwnChange) : null))
-        .then((result) => result && afterSync(result))
+      // Send anything left over from a previous session.
+      get()
+        .refreshPendingSyncs()
+        .then(() => (get().pendingSyncs > 0 ? syncLoop?.kick() : null))
         .catch((error) => console.error('[Sync] Startup flush failed:', error));
 
       return () => {
         window.removeEventListener('online', updateOnlineStatus);
         window.removeEventListener('offline', updateOnlineStatus);
-        stopSyncListener();
+        syncLoop?.stop();
+        syncLoop = null;
       };
+    },
+
+    /**
+     * Catch up after time away (the live connection dropped, or the app was
+     * in the background): send queued changes, then fetch everything.
+     */
+    resync: () => {
+      if (resyncing) return resyncing;
+      resyncing = (async () => {
+        try {
+          const { remaining } = await flush();
+          if (remaining === 0) await fetchAll();
+        } catch (error) {
+          console.error('[Sync] Catching up failed:', error);
+        } finally {
+          resyncing = null;
+        }
+      })();
+      return resyncing;
     },
 
     // --- Theme -------------------------------------------------------------
@@ -238,7 +392,8 @@ const useStore = create((set, get) => {
           await db.saveItem(data);
         },
         'item-updated': async () => {
-          set((s) => ({ items: sortItems(s.items.map((i) => (i.id === data.id ? data : i))) }));
+          // Upsert: if the item's creation was missed, it still appears.
+          set((s) => ({ items: sortItems([...s.items.filter((i) => i.id !== data.id), data]) }));
           await db.saveItem(data);
         },
         'item-deleted': async () => {
@@ -251,8 +406,10 @@ const useStore = create((set, get) => {
           await Promise.all([...removed].map((id) => db.deleteItemLocal(id)));
         },
         'items-reordered': async () => {
-          set({ items: data });
-          await db.saveItems(data);
+          // The server's list cannot include items added here and not yet saved.
+          const unsaved = get().items.filter((i) => isTempId(i.id));
+          set({ items: sortItems([...data, ...unsaved]) });
+          await db.saveItems(get().items);
         },
         'category-created': async () => {
           if (get().categories.some((c) => c.id === data.id)) return;
@@ -260,7 +417,11 @@ const useStore = create((set, get) => {
           await persistCategories();
         },
         'category-updated': async () => {
-          set((s) => ({ categories: s.categories.map((c) => (c.id === data.id ? data : c)) }));
+          set((s) => ({
+            categories: s.categories.some((c) => c.id === data.id)
+              ? s.categories.map((c) => (c.id === data.id ? data : c))
+              : [...s.categories, data],
+          }));
           await persistCategories();
         },
         'category-deleted': async () => {
@@ -269,8 +430,9 @@ const useStore = create((set, get) => {
           await detachRecurringFromCategory(data.id);
         },
         'categories-reordered': async () => {
-          set({ categories: data });
-          await db.saveCategories(data);
+          const unsaved = get().categories.filter((c) => isTempId(c.id));
+          set({ categories: [...data, ...unsaved] });
+          await persistCategories();
         },
         'recipe-created': async () => {
           if (get().recipes.some((r) => r.id === data.id)) return;
@@ -278,7 +440,11 @@ const useStore = create((set, get) => {
           await db.saveRecipe(data);
         },
         'recipe-updated': async () => {
-          set((s) => ({ recipes: s.recipes.map((r) => (r.id === data.id ? data : r)) }));
+          set((s) => ({
+            recipes: s.recipes.some((r) => r.id === data.id)
+              ? s.recipes.map((r) => (r.id === data.id ? data : r))
+              : [...s.recipes, data],
+          }));
           await db.saveRecipe(data);
         },
         'recipe-deleted': async () => {
@@ -311,7 +477,9 @@ const useStore = create((set, get) => {
       liveUpdates.connect(
         `${apiUrl}/api/events`,
         get().handleRemoteChange,
-        (connected) => set({ liveUpdatesConnected: connected })
+        (connected) => set({ liveUpdatesConnected: connected }),
+        // Events sent while the stream was down were missed: catch up.
+        () => get().resync()
       );
 
       return () => liveUpdates.disconnect();
@@ -400,28 +568,37 @@ const useStore = create((set, get) => {
 
     createItem: (item) => {
       const tempId = createTempId();
+      const now = new Date().toISOString();
+      const tempItem = { id: tempId, ...item, checked: 0, created_at: now, updated_at: now };
+
       return mutate({
-        remote: async (changeId) => {
-          const newItem = await itemsApi.create(item, changeId);
-          set((s) => ({ items: sortItems([...s.items, newItem]) }));
-          await db.saveItem(newItem);
-          return newItem;
-        },
-        offline: async () => {
-          const now = new Date().toISOString();
-          const tempItem = { id: tempId, ...item, checked: 0, created_at: now, updated_at: now };
+        // Show the item at once; on a slow connection the server's answer
+        // can take seconds.
+        optimistic: async () => {
           set((s) => ({ items: sortItems([...s.items, tempItem]) }));
           await db.saveItem(tempItem);
-          return tempItem;
         },
+        remote: async (changeId) => {
+          const newItem = await itemsApi.create(item, changeId);
+          await replaceCreated('items.create', tempId, newItem);
+          return newItem;
+        },
+        offline: async () => get().items.find((i) => i.id === tempId) ?? tempItem,
         queue: () => ({ action: 'items.create', data: { item }, tempId }),
+        revert: async () => {
+          set((s) => ({ items: s.items.filter((i) => i.id !== tempId) }));
+          await db.deleteItemLocal(tempId);
+        },
       });
     },
 
-    updateItem: (id, item) =>
-      mutate({
+    updateItem: (id, item) => {
+      // The item as it was before this edit, so the server can keep another
+      // phone's newer change to a field this edit did not touch.
+      const base = itemBase(get().items.find((i) => i.id === id));
+      return mutate({
         remote: async (changeId) => {
-          const updated = await itemsApi.update(id, item, changeId);
+          const updated = await itemsApi.update(id, item, changeId, base);
           set((s) => ({ items: sortItems(s.items.map((i) => (i.id === id ? updated : i))) }));
           await db.saveItem(updated);
         },
@@ -431,8 +608,9 @@ const useStore = create((set, get) => {
           set((s) => ({ items: sortItems(s.items.map((i) => (i.id === id ? updated : i))) }));
           await db.saveItem(updated);
         },
-        queue: () => ({ action: 'items.update', data: { id, item } }),
-      }),
+        queue: () => ({ action: 'items.update', data: { id, item, base } }),
+      });
+    },
 
     toggleItemCheck: (id, checked) => {
       const previous = get().items.find((i) => i.id === id);

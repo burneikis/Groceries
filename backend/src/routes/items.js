@@ -48,6 +48,38 @@ function recipeWithIngredients(db, recipeId) {
   return { ...recipe, ingredients: db.prepare(SELECT_RECIPE_INGREDIENTS).all(recipeId) };
 }
 
+const EDITABLE_FIELDS = ['name', 'description', 'amount', 'category_id'];
+
+/** Compare field values the way they are stored: trimmed, blank as null. */
+const normalizeField = (field, value) => {
+  if (value === undefined || value === null || value === '') return null;
+  if (field === 'category_id') return Number(value) || null;
+  return String(value).trim() || null;
+};
+
+/**
+ * Three-way merge for an edit made from an older copy of an item.
+ *
+ * A phone that edited an item offline sends `base`: the item as it looked
+ * when the edit was made. Any field the phone did not change (submitted
+ * equals base) keeps the server's current value, so replaying an old edit
+ * of the amount does not undo another phone's newer change of the aisle.
+ * Without `base` the submitted fields win, as before.
+ *
+ * @param {object} current - the item as stored now
+ * @param {object} submitted - the request body
+ * @param {object} [base] - the item as the phone saw it before editing
+ */
+export function mergeEdit(current, submitted, base) {
+  const merged = {};
+  for (const field of EDITABLE_FIELDS) {
+    const unchangedByPhone = base && typeof base === 'object'
+      && normalizeField(field, submitted[field]) === normalizeField(field, base[field]);
+    merged[field] = unchangedByPhone ? (current[field] ?? null) : submitted[field];
+  }
+  return merged;
+}
+
 /** @returns {object[]} every item in canonical list order */
 const allItems = (db) => db.prepare(SELECT_ALL_ITEMS).all();
 
@@ -177,9 +209,9 @@ router.delete('/checked', handler('deleting checked items', (req, res) => {
  */
 router.put('/:id', handler('updating item', (req, res) => {
   const { id } = req.params;
-  const { name, description, amount, category_id, changeId } = req.body;
+  const { changeId, base } = req.body;
 
-  if (!name || name.trim().length === 0) {
+  if (!req.body.name || req.body.name.trim().length === 0) {
     throw badRequest('Item name is required');
   }
 
@@ -189,6 +221,7 @@ router.put('/:id', handler('updating item', (req, res) => {
     throw notFound('Item not found');
   }
 
+  const { name, description, amount, category_id } = mergeEdit(previousItem, req.body, base);
   const update = {
     name: name.trim(),
     description: description?.trim() || null,

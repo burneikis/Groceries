@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, NetworkError, categoriesApi, itemsApi, recipesApi } from './api';
+import { ApiError, NetworkError, REQUEST_TIMEOUT_MS, categoriesApi, itemsApi, recipesApi } from './api';
 
 /** Stub fetch with a JSON response. */
 const mockJson = (body, { status = 200 } = {}) => {
   global.fetch = vi.fn().mockResolvedValue({
     ok: status >= 200 && status < 300,
     status,
+    headers: new Headers({ 'Content-Type': 'application/json; charset=utf-8' }),
     json: async () => body,
   });
 };
@@ -55,7 +56,8 @@ describe('error classification', () => {
   it('survives an error response with an unparseable body', async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: false,
-      status: 502,
+      status: 500,
+      headers: new Headers({ 'Content-Type': 'application/json' }),
       json: async () => { throw new SyntaxError('Unexpected token <'); },
     });
 
@@ -63,6 +65,8 @@ describe('error classification', () => {
   });
 
   it('marks 4xx as permanent and 5xx as retryable', () => {
+    expect(new ApiError(408, 'x').isPermanent).toBe(false);
+    expect(new ApiError(429, 'x').isPermanent).toBe(false);
     expect(new ApiError(400, 'x').isPermanent).toBe(true);
     expect(new ApiError(404, 'x').isPermanent).toBe(true);
     expect(new ApiError(409, 'x').isPermanent).toBe(true);
@@ -72,6 +76,65 @@ describe('error classification', () => {
 
   it('does not classify a NetworkError as permanent', () => {
     expect(new NetworkError() instanceof ApiError).toBe(false);
+  });
+});
+
+describe('patchy connections', () => {
+  it('gives up on a request that hangs, as a NetworkError', async () => {
+    vi.useFakeTimers();
+    try {
+      global.fetch = vi.fn((url, { signal }) => new Promise((resolve, reject) => {
+        signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+      }));
+
+      const pending = itemsApi.create({ name: 'Milk' }, 'c1');
+      const assertion = expect(pending).rejects.toMatchObject({ name: 'NetworkError', reason: 'timeout' });
+      await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS + 1);
+      await assertion;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('treats a shop Wi-Fi login page as unreachable, not as a success', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'Content-Type': 'text/html' }),
+      json: async () => { throw new SyntaxError('Unexpected token <'); },
+    });
+
+    await expect(itemsApi.create({ name: 'Milk' }, 'c1')).rejects.toMatchObject({
+      name: 'NetworkError',
+      reason: 'not-our-server',
+    });
+  });
+
+  it.each([502, 503, 504, 408, 429])('treats HTTP %i as unreachable so the change is retried', async (status) => {
+    mockJson({ error: 'Bad gateway' }, { status });
+    await expect(itemsApi.toggleCheck(1, true, 'c1')).rejects.toBeInstanceOf(NetworkError);
+  });
+
+  it('treats a body cut off mid-download as a NetworkError', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'Content-Type': 'application/json' }),
+      json: async () => { throw new TypeError('Load failed'); },
+    });
+    await expect(itemsApi.getAll()).rejects.toBeInstanceOf(NetworkError);
+  });
+
+  it('never answers from the browser\'s HTTP cache', async () => {
+    mockJson([]);
+    await itemsApi.getAll();
+    expect(lastCall()[1].cache).toBe('no-store');
+  });
+
+  it('sends the pre-edit copy of an item with the edit', async () => {
+    mockJson({ id: 1 });
+    await itemsApi.update(1, { name: 'Milk', amount: '2' }, 'c1', { name: 'Milk', amount: '1' });
+    expect(lastBody()).toEqual({ name: 'Milk', amount: '2', base: { name: 'Milk', amount: '1' }, changeId: 'c1' });
   });
 });
 

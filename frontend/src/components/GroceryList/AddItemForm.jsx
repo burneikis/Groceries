@@ -65,20 +65,27 @@ export default function AddItemForm() {
     e.preventDefault()
     if (!trimmed) return
 
+    const item = {
+      name: trimmed,
+      amount: amount.trim() || undefined,
+      ...(chosen ? { category_id: chosen } : {}),
+    }
+
+    // The item shows on the list at once, so clear the field straight away
+    // and let the next item be typed while this one is still being sent.
+    setName('')
+    setAmount('')
+    setShowAmount(false)
+    setChosen(undefined)
+    nameRef.current?.focus()
+
     setLoading(true)
     try {
-      await createItem({
-        name: trimmed,
-        amount: amount.trim() || undefined,
-        ...(chosen ? { category_id: chosen } : {}),
-      })
-      setName('')
-      setAmount('')
-      setShowAmount(false)
-      setChosen(undefined)
-      nameRef.current?.focus()
+      await createItem(item)
     } catch (err) {
       console.error('Failed to add item:', err)
+      // The server refused it: give the text back unless a new one is typed.
+      setName((current) => current || item.name)
     } finally {
       setLoading(false)
     }
@@ -128,10 +135,10 @@ export default function AddItemForm() {
         <button
           type="submit"
           aria-label="Add"
-          disabled={!trimmed || loading}
+          disabled={!trimmed}
           className="w-10 h-10 flex-none rounded-[11px] bg-ink text-bg flex items-center justify-center disabled:opacity-30"
         >
-          {loading ? <Spinner size={16} /> : <PlusIcon />}
+          {loading && !trimmed ? <Spinner size={16} /> : <PlusIcon />}
         </button>
       </div>
 

@@ -36,6 +36,10 @@ class ChangeEventEmitter extends EventEmitter {
     const data = JSON.stringify(event);
 
     this.clients.forEach((client) => {
+      if (client.destroyed || client.writableEnded) {
+        this.removeClient(client);
+        return;
+      }
       try {
         client.write(`data: ${data}\n\n`);
       } catch (error) {

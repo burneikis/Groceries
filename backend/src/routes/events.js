@@ -4,6 +4,14 @@ import eventEmitter from '../services/events.js';
 const router = express.Router();
 
 /**
+ * How often the server proves the stream is alive. Sent as a real event, not
+ * an SSE comment, because EventSource never shows comments to the page: the
+ * phone uses these pings to notice a stream that died silently (a phone that
+ * was asleep, or a dropped mobile connection) and reconnect.
+ */
+export const PING_INTERVAL_MS = 20000;
+
+/**
  * SSE endpoint for real-time updates
  * GET /api/events
  *
@@ -22,6 +30,11 @@ router.get('/', (req, res) => {
   res.setHeader('X-Accel-Buffering', 'no');
   res.flushHeaders();
 
+  // Find dead phones sooner than the operating system's default of hours, so
+  // the server stops writing events into connections nobody is reading.
+  req.socket.setKeepAlive?.(true, 30000);
+  req.socket.setNoDelay?.(true);
+
   // Tell EventSource how long to wait before its own reconnect attempt
   res.write('retry: 3000\n\n');
   res.write(': connected\n\n');
@@ -29,16 +42,19 @@ router.get('/', (req, res) => {
   // Register this client
   eventEmitter.addClient(res);
 
-  // Send heartbeat every 30 seconds to keep connection alive
+  // A ping right away tells the phone the stream works end to end, then
+  // one every PING_INTERVAL_MS keeps proxies from closing an idle stream.
+  const ping = () => res.write(`event: ping\ndata: ${Date.now()}\n\n`);
+  ping();
   const heartbeatInterval = setInterval(() => {
     try {
-      res.write(': heartbeat\n\n');
+      ping();
     } catch (error) {
       console.error('Error sending heartbeat:', error);
       clearInterval(heartbeatInterval);
       eventEmitter.removeClient(res);
     }
-  }, 30000);
+  }, PING_INTERVAL_MS);
 
   // Clean up on client disconnect
   req.on('close', () => {

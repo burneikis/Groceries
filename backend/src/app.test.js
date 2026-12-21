@@ -117,6 +117,26 @@ describe('GET /api/events (SSE)', () => {
     req.destroy();
   });
 
+  it('sends a ping event at once so the phone can tell the stream is alive', async () => {
+    const { req, read } = await openStream(server);
+    await new Promise((r) => setTimeout(r, 50));
+
+    // A named event, not a comment: EventSource only shows events to the page.
+    expect(read()).toMatch(/event: ping\ndata: \d+\n\n/);
+
+    req.destroy();
+  });
+
+  it('skips and forgets a client whose connection has already ended', () => {
+    const dead = { destroyed: true, writableEnded: false, write: vi.fn() };
+    eventEmitter.addClient(dead);
+
+    eventEmitter.emitChange('item-created', { id: 1 }, null);
+
+    expect(dead.write).not.toHaveBeenCalled();
+    expect(eventEmitter.clients.has(dead)).toBe(false);
+  });
+
   it('registers the client and pushes broadcast events to it', async () => {
     const { req, read } = await openStream(server);
     await new Promise((r) => setTimeout(r, 50));
