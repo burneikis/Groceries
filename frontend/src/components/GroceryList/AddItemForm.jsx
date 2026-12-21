@@ -1,16 +1,68 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import useStore from '../../store/useStore'
+import { itemsApi } from '../../services/api'
+import { namesMatch } from '../../utils/names'
+import { aisleHue } from '../../utils/aisles'
+import { PlusIcon, UpDownIcon } from '../Icons'
+import { Spinner } from '../LoadingSpinner'
 
+/**
+ * The add bar under the header. While you type it previews which category the
+ * item will go in (tap the chip to pick another), and "Qty" opens a quantity
+ * field.
+ */
 export default function AddItemForm() {
   const [name, setName] = useState('')
   const [amount, setAmount] = useState('')
   const [showAmount, setShowAmount] = useState(false)
   const [loading, setLoading] = useState(false)
-  const createItem = useStore((s) => s.createItem)
+  // The server's guess for a name: { name, id }.
+  const [suggestion, setSuggestion] = useState({ name: '', id: undefined })
+  // A category the person picked by hand; undefined = use the guess.
+  const [chosen, setChosen] = useState(undefined)
+  const nameRef = useRef(null)
+  const { createItem, items, categories, isOnline } = useStore()
+
+  const trimmed = name.trim()
+  // An item with the same name already on the list decides where this one goes.
+  const twin = trimmed ? items.find((i) => namesMatch(i.name, trimmed)) : undefined
+
+  useEffect(() => {
+    if (!trimmed || twin || !isOnline) return
+    let cancelled = false
+    const timer = setTimeout(async () => {
+      try {
+        const { category_id } = await itemsApi.suggestCategory(trimmed)
+        if (!cancelled) setSuggestion({ name: trimmed, id: category_id ?? null })
+      } catch {
+        // A preview is a nicety; the server still files the item.
+      }
+    }, 200)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [trimmed, twin, isOnline])
+
+  const guess = twin
+    ? (twin.category_id ?? null)
+    : suggestion.name === trimmed
+      ? suggestion.id
+      : undefined
+  const aisle = chosen !== undefined ? chosen : guess
+  const aisleName =
+    aisle === undefined
+      ? 'Auto'
+      : (categories.find((c) => c.id === aisle)?.name ?? 'Uncategorized')
+
+  const cycleAisle = () => {
+    const ids = categories.map((c) => c.id)
+    const next = ids[ids.indexOf(aisle) + 1]
+    setChosen(next) // past the last one, back to the guess
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    const trimmed = name.trim()
     if (!trimmed) return
 
     setLoading(true)
@@ -18,10 +70,13 @@ export default function AddItemForm() {
       await createItem({
         name: trimmed,
         amount: amount.trim() || undefined,
+        ...(chosen ? { category_id: chosen } : {}),
       })
       setName('')
       setAmount('')
       setShowAmount(false)
+      setChosen(undefined)
+      nameRef.current?.focus()
     } catch (err) {
       console.error('Failed to add item:', err)
     } finally {
@@ -30,49 +85,76 @@ export default function AddItemForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex gap-2 items-end">
-      <div className="flex-1">
+    <form onSubmit={handleSubmit} className="mx-5 mt-2.5">
+      <div className="flex items-center gap-1.5 h-12 pl-4 pr-1 rounded-[14px] bg-soft transition-shadow focus-within:shadow-[inset_0_0_0_1.5px_var(--ink)]">
         <input
+          ref={nameRef}
           type="text"
           value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Add an item..."
+          onChange={(e) => {
+            setName(e.target.value)
+            setChosen(undefined)
+          }}
+          placeholder="Add an item"
           aria-label="Item name"
-          className="w-full h-12 px-4 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 text-base focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-transparent"
+          autoComplete="off"
+          enterKeyHint="done"
+          className="flex-1 min-w-0 h-11 bg-transparent outline-none text-base"
         />
+
+        {showAmount ? (
+          <input
+            type="text"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            placeholder="Qty"
+            aria-label="Quantity"
+            autoComplete="off"
+            autoFocus
+            className="w-[68px] h-9 px-2.5 rounded-[10px] bg-bg outline-none text-[15px] animate-fade-in"
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={() => setShowAmount(true)}
+            aria-label="Add quantity"
+            title="Add quantity"
+            className="h-9 px-2.5 rounded-[10px] text-[13px] font-semibold text-mute hover:text-ink"
+          >
+            Qty
+          </button>
+        )}
+
+        <button
+          type="submit"
+          aria-label="Add"
+          disabled={!trimmed || loading}
+          className="w-10 h-10 flex-none rounded-[11px] bg-ink text-bg flex items-center justify-center disabled:opacity-30"
+        >
+          {loading ? <Spinner size={16} /> : <PlusIcon />}
+        </button>
       </div>
 
-      {showAmount ? (
-        <input
-          type="text"
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          placeholder="Qty"
-          aria-label="Quantity"
-          className="w-20 h-12 px-3 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 text-base text-center focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-transparent"
-        />
-      ) : (
-        <button
-          type="button"
-          onClick={() => setShowAmount(true)}
-          className="h-12 px-3 rounded-xl border border-gray-200 dark:border-slate-700 text-gray-400 dark:text-slate-500 hover:text-gray-600 dark:hover:text-slate-300 hover:border-gray-300 dark:hover:border-slate-600 transition-colors"
-          title="Add quantity"
-          aria-label="Add quantity"
-        >
-          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-          </svg>
-        </button>
+      {trimmed && (
+        <div className="flex items-center gap-2 mt-2 text-[13px] text-mute animate-fade-in">
+          <span className="font-semibold text-ink truncate max-w-[45%]">{trimmed}</span>
+          {amount.trim() && <span>· {amount.trim()}</span>}
+          <span>· goes in</span>
+          <button
+            type="button"
+            onClick={cycleAisle}
+            aria-label={`Change category, now ${aisleName}`}
+            className="h-[30px] px-2.5 rounded-full flex items-center gap-1.5 shadow-[inset_0_0_0_1px_var(--line)] text-[13px] font-semibold text-ink"
+          >
+            <span
+              className="w-2 h-2 rounded-full"
+              style={{ background: aisle === undefined ? 'var(--box)' : aisleHue(aisle) }}
+            />
+            {aisleName}
+            <UpDownIcon />
+          </button>
+        </div>
       )}
-
-      <button
-        type="submit"
-        disabled={!name.trim() || loading}
-        className="relative h-12 px-5 rounded-xl bg-amber-500 dark:bg-amber-600 text-white font-semibold text-base hover:bg-amber-600 dark:hover:bg-amber-700 active:bg-amber-700 dark:active:bg-amber-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-      >
-        <span className={`inline-flex items-center justify-center ${loading ? 'invisible' : ''}`}>Add</span>
-        {loading && <span className="absolute inset-0 flex items-center justify-center"><span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /></span>}
-      </button>
     </form>
   )
 }

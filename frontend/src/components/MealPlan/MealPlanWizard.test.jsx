@@ -29,7 +29,7 @@ const renderWizard = () =>
 
 /** Walk the intro step and land on the suggestions list. */
 const start = async (user) => {
-  await user.click(screen.getByRole('button', { name: 'Start' }));
+  await user.click(screen.getByRole('button', { name: 'Suggest dinners' }));
   await screen.findByText('Chilli');
 };
 
@@ -45,6 +45,8 @@ beforeEach(() => {
     categories: [],
     recurringItems: [],
     fetchRecurringItems: vi.fn(),
+    fetchItems: vi.fn(),
+    fetchCategories: vi.fn(),
     isOnline: true,
     mealPlan: { suggestions: [], pool: [], loading: false, error: null },
     fetchMealPlanSuggestions,
@@ -69,11 +71,11 @@ describe('intro', () => {
     expect(fetchMealPlanSuggestions).toHaveBeenCalledWith(5);
   });
 
-  it('disables Start while offline', () => {
+  it('disables Suggest dinners while offline', () => {
     useStore.setState({ isOnline: false });
     renderWizard();
 
-    expect(screen.getByRole('button', { name: 'Start' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Suggest dinners' })).toBeDisabled();
   });
 });
 
@@ -83,7 +85,7 @@ describe('suggestions', () => {
     renderWizard();
     await start(user);
 
-    await user.click(screen.getAllByRole('button', { name: 'Swap' })[0]);
+    await user.click(screen.getAllByRole('button', { name: /^Swap / })[0]);
 
     expect(screen.queryByText('Chilli')).not.toBeInTheDocument();
     expect(screen.getByText('Pasta')).toBeInTheDocument();
@@ -104,10 +106,10 @@ describe('suggestions', () => {
     renderWizard();
     await start(user);
 
-    await user.click(screen.getAllByRole('button', { name: 'Swap' })[0]);
+    await user.click(screen.getAllByRole('button', { name: /^Swap / })[0]);
     expect(screen.getByText('Pasta')).toBeInTheDocument();
 
-    await user.click(screen.getAllByRole('button', { name: 'Swap' })[0]);
+    await user.click(screen.getAllByRole('button', { name: /^Swap / })[0]);
     expect(screen.queryByText('Pasta')).not.toBeInTheDocument();
     expect(screen.getByText('Beetroot')).toBeInTheDocument();
   });
@@ -127,7 +129,7 @@ describe('suggestions', () => {
     renderWizard();
     await start(user);
 
-    const swapOnce = async () => user.click(screen.getByRole('button', { name: 'Swap' }));
+    const swapOnce = async () => user.click(screen.getByRole('button', { name: /^Swap / }));
 
     await swapOnce();
     expect(screen.getByText('Pasta')).toBeInTheDocument();
@@ -150,7 +152,7 @@ describe('suggestions', () => {
     renderWizard();
     await start(user);
 
-    await user.click(screen.getAllByRole('button', { name: 'Remove' })[0]);
+    await user.click(screen.getAllByRole('button', { name: /^Remove / })[0]);
 
     expect(screen.queryByText('Chilli')).not.toBeInTheDocument();
     expect(screen.getByText('Curry')).toBeInTheDocument();
@@ -186,7 +188,7 @@ describe('review', () => {
     await user.click(screen.getByRole('button', { name: 'Review ingredients' }));
 
     await user.click(screen.getAllByRole('checkbox')[0]);
-    await user.click(screen.getByRole('button', { name: 'Add to list' }));
+    await user.click(screen.getByRole('button', { name: /^Add \d+ to the list$/ }));
 
     await waitFor(() => expect(confirmMealPlan).toHaveBeenCalled());
     const [recipeIds, excluded] = confirmMealPlan.mock.calls[0];
@@ -199,9 +201,14 @@ describe('review', () => {
     renderWizard();
     await start(user);
     await user.click(screen.getByRole('button', { name: 'Review ingredients' }));
-    await user.click(screen.getByRole('button', { name: 'Add to list' }));
+    await user.click(screen.getByRole('button', { name: /^Add \d+ to the list$/ }));
 
-    expect(await screen.findByText('3 items added to your list.')).toBeInTheDocument();
+    // The count is drawn large above the sentence, so match the paragraph's whole text.
+    expect(
+      await screen.findByText(
+        (_, el) => el?.tagName === 'P' && el.textContent === '3 items added to your list.'
+      )
+    ).toBeInTheDocument();
     expect(sessionStorage.getItem('mealplan_draft')).toBeNull();
   });
 });
@@ -264,7 +271,7 @@ describe('recurring', () => {
     expect(screen.getByText('Recurring')).toBeInTheDocument();
     expect(screen.getByText('4 of 4 items will be added.')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Add to list' }));
+    await user.click(screen.getByRole('button', { name: /^Add \d+ to the list$/ }));
     await waitFor(() => expect(confirmMealPlan).toHaveBeenCalled());
     expect(confirmMealPlan.mock.calls[0][2]).toEqual([7]);
   });
@@ -282,7 +289,7 @@ describe('recurring', () => {
 
     // Unticking the merged row drops both the ingredients and the recurring item.
     await user.click(screen.getAllByRole('checkbox')[0]);
-    await user.click(screen.getByRole('button', { name: 'Add to list' }));
+    await user.click(screen.getByRole('button', { name: /^Add \d+ to the list$/ }));
     await waitFor(() => expect(confirmMealPlan).toHaveBeenCalled());
     const [, excluded, recurringIds] = confirmMealPlan.mock.calls[0];
     expect(excluded).toEqual([100, 201]);
@@ -310,7 +317,7 @@ describe('errors', () => {
 
     const user = userEvent.setup();
     renderWizard();
-    await user.click(screen.getByRole('button', { name: 'Start' }));
+    await user.click(screen.getByRole('button', { name: 'Suggest dinners' }));
 
     expect(await screen.findByText(message)).toBeInTheDocument();
   });

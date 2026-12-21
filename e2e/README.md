@@ -33,22 +33,23 @@ name on each list section) in the new design and the tests will carry over:
 | Element | Accessible name |
 | --- | --- |
 | Tick button on an item | `Check <name>` / `Uncheck <name>` (with `aria-pressed`) |
-| Bin button on an item | `Delete <name>` |
+| Delete in an item's edit sheet | `Delete item` |
 | Drag handle on an item | `Reorder <name>` |
 | List section for a category | group named `<category>`, header button with `aria-expanded` |
 | Add item fields | `Item name`, `Quantity`, button `Add quantity` |
-| Item edit fields | `Item name`, `Quantity`, `Category` |
-| Recipe card bin | `Delete <recipe>` |
+| Item edit sheet | `Item name`, `Quantity`, `Note`, category chips (radios named after each category) |
+| Recipe editor delete | `Delete recipe` |
 | Recipe editor | `Back to recipes`, `Recipe name`, `Ingredient name`, `Ingredient quantity`, `Ingredient category`, `Remove ingredient` |
 | Settings categories | `New category name`, `Category name`, `Reorder <name>`, `Delete <name>` |
 | Theme buttons | `Light`, `Dark`, `System` with `aria-pressed` |
 | Dinner count buttons | `3`, `4`, `5` with `aria-pressed` |
 | Error toast close | `Dismiss error` |
 
-Visible button text the tests also use: `Add`, `Save`, `Cancel`, `Clear N checked`,
-`+ New Recipe`, `Add your first ingredient`, `+ Add Ingredient`, `Added!`,
-`Remove`, `Start`, `Swap`, `Add another`, `Reshuffle all`, `Next`,
-`Review ingredients`, `Back`, `Add to list`, `Go to the list`, and the nav
+Visible button text the tests also use: `Add`, `Save`, `Cancel`, `Clear N ticked`,
+`New Recipe` (link label), `Add your first ingredient`, `Add ingredient`, `Added!`,
+`On list` (takes a recipe off the list), `Suggest dinners`, `Swap <recipe>`,
+`Remove <recipe>`, `Add another`, `Reshuffle all`, `Next`,
+`Review ingredients`, `Back`, `Add N to the list`, `Go to the list`, and the nav
 links `List`, `Recipes`, `Settings`. If the redesign renames one, update the
 test in the same change.
 

@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import useStore from '../../store/useStore'
-import LoadingSpinner from '../LoadingSpinner'
+import LoadingSpinner, { Spinner } from '../LoadingSpinner'
+import { CheckIcon, CloseIcon } from '../Icons'
 import { sortRecurring } from '../../utils/recurring'
+import { normalizeName } from '../../utils/names'
+import { AISLE_HUES, aisleHue } from '../../utils/aisles'
 import {
   DRAFT_KEY,
   buildReviewList,
@@ -41,6 +44,8 @@ export default function MealPlanWizard() {
     isOnline,
     fetchMealPlanSuggestions,
     fetchRecurringItems,
+    fetchItems,
+    fetchCategories,
     confirmMealPlan,
   } = useStore()
 
@@ -57,7 +62,10 @@ export default function MealPlanWizard() {
 
   useEffect(() => {
     fetchRecurringItems()
-  }, [fetchRecurringItems])
+    // The planner marks what is already on the list and groups by category.
+    fetchItems()
+    fetchCategories()
+  }, [fetchRecurringItems, fetchItems, fetchCategories])
 
   // Persist enough to resume mid-wizard after a refresh.
   useEffect(() => {
@@ -146,119 +154,183 @@ export default function MealPlanWizard() {
     navigate('/recipes')
   }
 
+  const stepNumbers = hasRecurring
+    ? { intro: 1, suggestions: 2, recurring: 3, review: 4, done: 4 }
+    : { intro: 1, suggestions: 2, review: 3, done: 3 }
+  const stepCount = hasRecurring ? 4 : 3
+  const stepNo = stepNumbers[step] ?? 1
+
+  // Group the review by category, like the list.
+  const categoryOf = new Map()
+  selected.forEach((recipe) =>
+    (recipe.ingredients ?? []).forEach((ing) => {
+      const key = normalizeName(ing.name)
+      if (ing.category_id && !categoryOf.has(key)) categoryOf.set(key, ing.category_id)
+    })
+  )
+  picked.forEach((r) => {
+    const key = normalizeName(r.name)
+    if (r.category_id && !categoryOf.has(key)) categoryOf.set(key, r.category_id)
+  })
+  const reviewGroups = [
+    ...categories.map((c) => ({ id: c.id, name: c.name })),
+    { id: null, name: 'Uncategorized' },
+  ]
+    .map((group) => ({
+      ...group,
+      entries: review.filter((entry) => {
+        const cat = categoryOf.get(entry.key) ?? null
+        return group.id === null ? !categories.some((c) => c.id === cat) : cat === group.id
+      }),
+    }))
+    .filter((group) => group.entries.length > 0)
+
+  const noRegulars = pool.length === 0 && selected.length === 0
+
   return (
-    <div className="max-w-lg mx-auto px-4">
-      <header className="py-4 flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-slate-100">
-          What&apos;s for dinner?
-        </h1>
-        <button
-          onClick={cancel}
-          className="text-sm text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-200"
-        >
+    <div className="max-w-lg mx-auto px-5 pt-[calc(env(safe-area-inset-top,0px)+14px)]">
+      <header className="flex items-center justify-between h-11">
+        <span className="text-[13px] font-medium text-mute">
+          {step === 'done' ? 'All done' : `Step ${stepNo} of ${stepCount}`}
+        </span>
+        <button onClick={cancel} className="h-11 -mr-1 px-1 text-[15px] font-semibold">
           {step === 'done' ? 'Close' : 'Cancel'}
         </button>
       </header>
+      <div
+        aria-hidden
+        className="grid gap-1"
+        style={{ gridTemplateColumns: `repeat(${stepCount}, minmax(0, 1fr))` }}
+      >
+        {Array.from({ length: stepCount }, (_, i) => (
+          <div
+            key={i}
+            className="h-[3px] rounded-full transition-colors duration-400"
+            style={{ background: i < stepNo ? 'var(--ink)' : 'var(--line)' }}
+          />
+        ))}
+      </div>
 
       {mealPlan.error && step !== 'done' && (
-        <p className="mb-4 rounded-xl bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300 text-sm px-4 py-3">
+        <p
+          role="alert"
+          className="mt-4 flex items-center gap-2.5 rounded-[14px] px-3.5 py-3 text-sm font-medium bg-soft"
+        >
+          <span aria-hidden className="w-2 h-2 rounded-full bg-danger flex-none" />
           {mealPlan.error}
         </p>
       )}
 
-      {busy && <LoadingSpinner />}
-
-      {step === 'intro' && !busy && (
-        <div className="space-y-4">
-          <p className="text-gray-600 dark:text-slate-300">
-            Plan this week&apos;s dinners from your regular recipes, then add every
-            ingredient to the list in one go.
+      {step === 'intro' && (
+        <div key="intro" className="animate-screen-in">
+          <h1 className="mt-[22px] font-display text-[40px] leading-[1.02] font-semibold tracking-[-0.04em]">
+            What&apos;s for dinner?
+          </h1>
+          <p className="mt-2.5 text-base leading-relaxed text-mute">
+            Plan this week&apos;s dinners from your regular recipes, then add every ingredient to
+            the list in one go.
           </p>
-          <div>
-            <p className="text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
-              How many dinners?
-            </p>
-            <div className="flex gap-2">
-              {COUNT_OPTIONS.map((option) => (
-                <button
-                  key={option}
-                  onClick={() => setCount(option)}
-                  aria-pressed={count === option}
-                  className={`px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${count === option
-                    ? 'bg-amber-500 dark:bg-amber-600 text-white'
-                    : 'bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-300 border border-gray-200 dark:border-slate-700'
-                    }`}
-                >
-                  {option}
-                </button>
-              ))}
-            </div>
+          <h2 className="mt-[30px] mb-2.5 text-xs font-semibold tracking-[0.08em] uppercase text-mute">
+            How many dinners?
+          </h2>
+          <div className="grid grid-cols-3 gap-2">
+            {COUNT_OPTIONS.map((option) => (
+              <button
+                key={option}
+                onClick={() => setCount(option)}
+                aria-pressed={count === option}
+                className={`h-[72px] rounded-2xl font-display text-[32px] font-semibold ${
+                  count === option ? 'bg-ink text-bg' : 'bg-soft text-ink'
+                }`}
+              >
+                {option}
+              </button>
+            ))}
           </div>
           <button
             onClick={() => load(count)}
-            disabled={!isOnline}
-            className="w-full py-3 rounded-xl bg-amber-500 dark:bg-amber-600 text-white font-semibold disabled:opacity-40"
+            disabled={!isOnline || busy}
+            className="w-full h-[52px] mt-6 rounded-2xl bg-ink text-bg text-base font-semibold flex items-center justify-center gap-2.5 disabled:opacity-40"
           >
-            Start
+            {busy && <Spinner size={16} />}
+            Suggest dinners
           </button>
           {!isOnline && (
-            <p className="text-sm text-gray-500 dark:text-slate-400 text-center">
-              Suggestions need a connection.
-            </p>
+            <p className="mt-3 text-center text-sm text-mute">Suggestions need a connection.</p>
           )}
         </div>
       )}
 
-      {step === 'suggestions' && !busy && (
-        <div className="space-y-3">
-          {selected.length === 0 && (
-            <p className="text-center text-gray-400 dark:text-slate-500 py-8">
-              No regular recipes yet. Mark a few recipes as regulars first.
-            </p>
-          )}
+      {step === 'suggestions' && (
+        <div key="suggestions" className="animate-screen-in">
+          <h1 className="mt-[22px] font-display text-[32px] leading-[1.05] font-semibold tracking-[-0.03em]">
+            This week&apos;s dinners
+          </h1>
+          <p className="mt-1.5 text-sm text-mute">Regulars you haven&apos;t planned lately come first.</p>
 
-          {selected.map((recipe) => (
-            <div
-              key={recipe.id}
-              className="bg-white dark:bg-slate-800 rounded-xl border border-gray-100 dark:border-slate-700 p-4"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h3 className="font-semibold text-gray-900 dark:text-slate-100">{recipe.name}</h3>
-                  <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">
-                    {(recipe.ingredients ?? []).length} ingredients ·{' '}
-                    {lastCookedLabel(recipe.last_planned_at)}
-                  </p>
-                </div>
-                <div className="flex gap-2 flex-shrink-0">
+          {busy ? (
+            <LoadingSpinner />
+          ) : (
+            <div className="flex flex-col gap-2 mt-4">
+              {noRegulars && (
+                <p className="py-6 text-center text-sm text-mute">
+                  No regular recipes yet. Mark a few recipes as regulars first.
+                </p>
+              )}
+              {!noRegulars && selected.length === 0 && (
+                <p className="py-6 text-center text-sm text-mute">
+                  No dinners picked. Add one, or reshuffle.
+                </p>
+              )}
+              {selected.map((recipe, index) => (
+                <div
+                  key={recipe.id}
+                  className="flex items-center gap-3 py-2.5 pl-3.5 pr-1 rounded-2xl bg-soft animate-rise"
+                  style={{ animationDelay: `${index * 60}ms` }}
+                >
+                  <span
+                    aria-hidden
+                    className="w-2 h-8 rounded-full flex-none"
+                    style={{ background: AISLE_HUES[(recipe.id + 2) % AISLE_HUES.length] }}
+                  />
+                  <div className="flex-1 min-w-0">
+                    <h3 className="text-base font-semibold truncate">{recipe.name}</h3>
+                    <p className="text-xs text-mute mt-px">
+                      {(recipe.ingredients ?? []).length} ingredients ·{' '}
+                      {lastCookedLabel(recipe.last_planned_at)}
+                    </p>
+                  </div>
                   <button
                     onClick={() => swap(recipe.id)}
-                    className="px-3 py-1.5 text-xs font-medium rounded-lg bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400"
+                    aria-label={`Swap ${recipe.name}`}
+                    className="h-11 px-2 text-[13px] font-semibold"
                   >
                     Swap
                   </button>
                   <button
                     onClick={() => remove(recipe.id)}
-                    className="px-3 py-1.5 text-xs font-medium rounded-lg bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400"
+                    aria-label={`Remove ${recipe.name}`}
+                    className="w-10 h-11 flex items-center justify-center text-mute hover:text-ink"
                   >
-                    Remove
+                    <CloseIcon />
                   </button>
                 </div>
-              </div>
+              ))}
             </div>
-          ))}
+          )}
 
-          <div className="flex gap-2 pt-1">
+          <div className="grid grid-cols-2 gap-2 mt-2.5">
             <button
               onClick={addAnother}
-              disabled={!nextFromPool(pool, selected, rejected)}
-              className="flex-1 py-2 rounded-xl border border-gray-200 dark:border-slate-700 text-sm font-medium text-gray-700 dark:text-slate-300 disabled:opacity-40"
+              disabled={busy || !nextFromPool(pool, selected, rejected)}
+              className="h-11 rounded-[14px] shadow-[inset_0_0_0_1px_var(--line)] text-sm font-semibold disabled:opacity-40"
             >
               Add another
             </button>
             <button
               onClick={() => load(count)}
-              className="flex-1 py-2 rounded-xl border border-gray-200 dark:border-slate-700 text-sm font-medium text-gray-700 dark:text-slate-300"
+              disabled={busy}
+              className="h-11 rounded-[14px] shadow-[inset_0_0_0_1px_var(--line)] text-sm font-semibold disabled:opacity-40"
             >
               Reshuffle all
             </button>
@@ -266,57 +338,45 @@ export default function MealPlanWizard() {
 
           <button
             onClick={() => setStep(hasRecurring ? 'recurring' : 'review')}
-            disabled={selected.length === 0}
-            className="w-full py-3 rounded-xl bg-amber-500 dark:bg-amber-600 text-white font-semibold disabled:opacity-40"
+            disabled={busy || selected.length === 0}
+            className="w-full h-[52px] mt-5 rounded-2xl bg-ink text-bg text-base font-semibold disabled:opacity-40"
           >
             {hasRecurring ? 'Next' : 'Review ingredients'}
           </button>
         </div>
       )}
 
-      {step === 'recurring' && !busy && (
-        <div className="space-y-3">
-          <p className="text-sm text-gray-500 dark:text-slate-400">
-            Tick the recurring items you need this week.
-          </p>
+      {step === 'recurring' && (
+        <div key="recurring" className="animate-screen-in">
+          <h1 className="mt-[22px] font-display text-[32px] leading-[1.05] font-semibold tracking-[-0.03em]">
+            Anything else this week?
+          </h1>
+          <p className="mt-1.5 text-sm text-mute">Tick the recurring items you need this week.</p>
 
-          {recurringOptions.map((recurring) => (
-            <label
-              key={recurring.id}
-              className="flex items-start gap-3 bg-white dark:bg-slate-800 rounded-xl border border-gray-100 dark:border-slate-700 p-3"
-            >
-              <input
-                type="checkbox"
+          <div className="mt-3">
+            {recurringOptions.map((recurring) => (
+              <TickRow
+                key={recurring.id}
                 checked={pickedRecurring.has(recurring.id)}
                 onChange={() => toggleRecurring(recurring.id)}
-                className="mt-1 w-4 h-4 accent-amber-500"
+                hue={aisleHue(recurring.category_id)}
+                name={recurring.name}
+                amount={recurring.amount && `(${recurring.amount})`}
+                aside={isOnList(recurring.name) ? 'already on the list' : null}
               />
-              <span className="min-w-0">
-                <span className="block text-gray-900 dark:text-slate-100">
-                  {recurring.name}
-                  {recurring.amount && (
-                    <span className="text-gray-500 dark:text-slate-400"> ({recurring.amount})</span>
-                  )}
-                </span>
-                {isOnList(recurring.name) && (
-                  <span className="block text-xs text-gray-500 dark:text-slate-400">
-                    already on the list
-                  </span>
-                )}
-              </span>
-            </label>
-          ))}
+            ))}
+          </div>
 
-          <div className="flex gap-2">
+          <div className="grid grid-cols-[1fr_2fr] gap-2 mt-5">
             <button
               onClick={() => setStep('suggestions')}
-              className="flex-1 py-3 rounded-xl border border-gray-200 dark:border-slate-700 font-medium text-gray-700 dark:text-slate-300"
+              className="h-[52px] rounded-2xl shadow-[inset_0_0_0_1px_var(--line)] text-[15px] font-semibold"
             >
               Back
             </button>
             <button
               onClick={() => setStep('review')}
-              className="flex-1 py-3 rounded-xl bg-amber-500 dark:bg-amber-600 text-white font-semibold"
+              className="h-[52px] rounded-2xl bg-ink text-bg text-[15px] font-semibold"
             >
               Review ingredients
             </button>
@@ -324,71 +384,120 @@ export default function MealPlanWizard() {
         </div>
       )}
 
-      {step === 'review' && !busy && (
-        <div className="space-y-3">
-          <p className="text-sm text-gray-500 dark:text-slate-400">
-            {included.length} of {review.length} items will be added.
+      {step === 'review' && (
+        <div key="review" className="animate-screen-in">
+          <h1 className="mt-[22px] font-display text-[32px] leading-[1.05] font-semibold tracking-[-0.03em]">
+            Review ingredients
+          </h1>
+          <p className="mt-1.5 text-sm text-mute">
+            Untick anything you already have at home.{' '}
+            <span className="text-ink font-medium">
+              {included.length} of {review.length} items will be added.
+            </span>
           </p>
 
-          {review.map((entry) => (
-            <label
-              key={entry.key}
-              className="flex items-start gap-3 bg-white dark:bg-slate-800 rounded-xl border border-gray-100 dark:border-slate-700 p-3"
-            >
-              <input
-                type="checkbox"
-                checked={!skipped.has(entry.key)}
-                onChange={() => toggleIngredient(entry.key)}
-                className="mt-1 w-4 h-4 accent-amber-500"
-              />
-              <span className="min-w-0">
-                <span className="block text-gray-900 dark:text-slate-100">
-                  {entry.name}
-                  {entry.amounts.length > 0 && (
-                    <span className="text-gray-500 dark:text-slate-400"> ({entry.amounts.join(' + ')})</span>
-                  )}
-                </span>
-                <span className="block text-xs text-gray-500 dark:text-slate-400">
-                  {reviewSources(entry)}
-                  {entry.onList && ' · already on the list'}
-                </span>
-              </span>
-            </label>
+          {reviewGroups.map((group) => (
+            <div key={group.id ?? 'none'} className="mt-4">
+              <h2 className="flex items-center gap-2 h-[26px] text-xs font-semibold tracking-[0.08em] uppercase text-mute">
+                <span aria-hidden className="w-2 h-2 rounded-full" style={{ background: aisleHue(group.id) }} />
+                {group.name}
+              </h2>
+              {group.entries.map((entry) => (
+                <TickRow
+                  key={entry.key}
+                  checked={!skipped.has(entry.key)}
+                  onChange={() => toggleIngredient(entry.key)}
+                  hue={aisleHue(group.id)}
+                  name={entry.name}
+                  amount={entry.amounts.length > 0 && `(${entry.amounts.join(' + ')})`}
+                  sub={`${reviewSources(entry)}${entry.onList ? ' · already on the list' : ''}`}
+                  square
+                />
+              ))}
+            </div>
           ))}
 
-          <div className="flex gap-2">
+          <div className="grid grid-cols-[1fr_2fr] gap-2 mt-5">
             <button
               onClick={() => setStep(hasRecurring ? 'recurring' : 'suggestions')}
-              className="flex-1 py-3 rounded-xl border border-gray-200 dark:border-slate-700 font-medium text-gray-700 dark:text-slate-300"
+              disabled={busy}
+              className="h-[52px] rounded-2xl shadow-[inset_0_0_0_1px_var(--line)] text-[15px] font-semibold"
             >
               Back
             </button>
             <button
               onClick={confirm}
-              disabled={included.length === 0}
-              className="flex-1 py-3 rounded-xl bg-amber-500 dark:bg-amber-600 text-white font-semibold disabled:opacity-40"
+              disabled={busy || included.length === 0}
+              className="h-[52px] rounded-2xl bg-ink text-bg text-[15px] font-semibold flex items-center justify-center gap-2 disabled:opacity-40"
             >
-              Add to list
+              {busy && <Spinner size={14} />}
+              Add {included.length} to the list
             </button>
           </div>
         </div>
       )}
 
       {step === 'done' && (
-        <div className="space-y-4 text-center py-8">
-          <p className="text-lg font-semibold text-gray-900 dark:text-slate-100">
-            {result?.queued
-              ? 'Saved. Your dinners will be added once you are back online.'
-              : `${result?.itemsAdded ?? 0} items added to your list.`}
-          </p>
+        <div key="done" className="animate-screen-in pt-12">
+          {result?.queued ? (
+            <p className="text-xl leading-snug font-medium">
+              <span className="block font-display text-[64px] leading-none font-semibold tracking-[-0.05em] mb-3 animate-count-up">
+                Saved.
+              </span>
+              Your dinners will be added once you are back online.
+            </p>
+          ) : (
+            <p className="text-xl font-medium">
+              <span className="block font-display text-[120px] leading-[0.85] font-semibold tracking-[-0.06em] mb-3 animate-count-up">
+                {result?.itemsAdded ?? 0}
+              </span>{' '}
+              items added to your list.
+            </p>
+          )}
           <Link
             to="/"
-            className="inline-block px-4 py-2 rounded-xl bg-amber-500 dark:bg-amber-600 text-white font-semibold"
+            className="press w-full h-[52px] mt-[30px] rounded-2xl bg-ink text-bg text-base font-semibold flex items-center justify-center"
           >
             Go to the list
           </Link>
         </div>
       )}
     </div>
+  )
+}
+
+/**
+ * A full-width row with a coloured tick box. A real checkbox sits underneath,
+ * so it reads and works like one.
+ */
+function TickRow({ checked, onChange, hue, name, amount, sub, aside, square = false }) {
+  return (
+    <label className="relative w-full flex items-center gap-3 min-h-[54px] py-1.5 border-b border-line cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ink">
+      <input type="checkbox" checked={checked} onChange={onChange} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer m-0" />
+      <span
+        aria-hidden
+        className={`w-[22px] h-[22px] flex-none border-2 flex items-center justify-center transition-colors duration-250 ${
+          square ? 'rounded-md' : 'rounded-[7px]'
+        } ${checked ? 'animate-pop' : ''}`}
+        style={{ borderColor: hue, background: checked ? hue : 'transparent' }}
+      >
+        <CheckIcon
+          size={12}
+          className="text-white transition-transform duration-350"
+          style={{
+            transform: `scale(${checked ? 1 : 0})`,
+            transitionTimingFunction: 'cubic-bezier(.3,1.6,.5,1)',
+          }}
+        />
+      </span>
+      <span className="flex-1 min-w-0">
+        <span className="block text-base font-medium">
+          {name}
+          {amount && <span className="text-mute font-normal"> {amount}</span>}
+        </span>
+        {sub && <span className="block text-xs text-mute">{sub}</span>}
+      </span>
+      {aside && <span className="text-xs text-mute text-right">{aside}</span>}
+    </label>
   )
 }

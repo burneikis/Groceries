@@ -57,7 +57,7 @@ test.describe('Settings: recurring items', () => {
     await page.goto('/settings');
     await nameField(page).fill('Milk');
     await page.getByRole('textbox', { name: 'Quantity' }).fill('2L');
-    await page.getByRole('combobox', { name: 'Category' }).selectOption({ label: 'Dairy & Eggs' });
+    await page.getByRole('radio', { name: 'Dairy & Eggs' }).check();
     await page.getByRole('button', { name: 'Add', exact: true }).first().click();
 
     await expect(row(page, 'Milk')).toContainText('2L');
@@ -70,12 +70,11 @@ test.describe('Settings: recurring items', () => {
 
   test('suggests a category it has learned', async ({ page, api }) => {
     await api.addItem({ name: 'Sourdough', category: 'Bakery' });
-    const bakeryId = await api.categoryId('Bakery');
     await page.goto('/settings');
 
     await nameField(page).fill('Sourdough');
     await page.getByRole('textbox', { name: 'Quantity' }).click(); // blur the name
-    await expect(page.getByRole('combobox', { name: 'Category' })).toHaveValue(String(bakeryId));
+    await expect(page.getByRole('radio', { name: 'Bakery' })).toBeChecked();
   });
 
   test('refuses a duplicate name, ignoring case and plurals', async ({ page, api }) => {

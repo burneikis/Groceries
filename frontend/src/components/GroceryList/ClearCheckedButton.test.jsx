@@ -19,7 +19,7 @@ afterEach(() => vi.restoreAllMocks());
 describe('ClearCheckedButton', () => {
   it('shows how many items will be cleared', () => {
     render(<ClearCheckedButton count={3} />);
-    expect(screen.getByRole('button')).toHaveTextContent('Clear 3 checked');
+    expect(screen.getByRole('button')).toHaveTextContent('Clear 3 ticked');
   });
 
   it('asks for confirmation before deleting', async () => {
@@ -28,7 +28,7 @@ describe('ClearCheckedButton', () => {
 
     await user.click(screen.getByRole('button'));
 
-    expect(window.confirm).toHaveBeenCalledWith('Clear 2 checked items?');
+    expect(window.confirm).toHaveBeenCalledWith('Clear 2 ticked items?');
   });
 
   it('uses the singular form in the confirmation for one item', async () => {
@@ -37,7 +37,7 @@ describe('ClearCheckedButton', () => {
 
     await user.click(screen.getByRole('button'));
 
-    expect(window.confirm).toHaveBeenCalledWith('Clear 1 checked item?');
+    expect(window.confirm).toHaveBeenCalledWith('Clear 1 ticked item?');
   });
 
   it('does nothing when the confirmation is declined', async () => {

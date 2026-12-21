@@ -15,7 +15,7 @@ beforeEach(() => {
 
 afterEach(() => vi.restoreAllMocks());
 
-const nameInput = () => screen.getByPlaceholderText('Add an item...');
+const nameInput = () => screen.getByRole('textbox', { name: 'Item name' });
 const addButton = () => screen.getByRole('button', { name: /add$/i });
 
 describe('AddItemForm', () => {

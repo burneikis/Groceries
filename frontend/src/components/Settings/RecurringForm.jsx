@@ -2,12 +2,15 @@ import { useState } from 'react'
 import useStore from '../../store/useStore'
 import { itemsApi } from '../../services/api'
 import { findRecurringClash } from '../../utils/recurring'
+import CategoryChips from '../ui/CategoryChips'
+import { Spinner } from '../LoadingSpinner'
 
 const INPUT =
-  'px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-slate-100 text-base focus:outline-none focus:ring-2 focus:ring-amber-400'
+  'h-[42px] px-3 rounded-[10px] bg-bg outline-none text-base focus:shadow-[inset_0_0_0_1.5px_var(--ink)]'
 
 /**
  * Name / quantity / category form shared by "add" and "edit" of a recurring item.
+ * When adding, the category chips and buttons open up once a name is typed.
  *
  * @param {object} props
  * @param {object} [props.initial] - existing recurring item when editing
@@ -23,6 +26,8 @@ export default function RecurringForm({ initial, onSubmit, onCancel, submitLabel
   const [categoryId, setCategoryId] = useState(initial?.category_id ?? '')
   const [error, setError] = useState(null)
   const [saving, setSaving] = useState(false)
+
+  const open = Boolean(initial) || name.trim() !== ''
 
   const suggestCategory = async () => {
     if (!name.trim() || categoryId) return // never overwrite a chosen category
@@ -66,67 +71,70 @@ export default function RecurringForm({ initial, onSubmit, onCancel, submitLabel
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-2">
-      <input
-        type="text"
-        value={name}
-        onChange={(e) => {
-          setName(e.target.value)
-          setError(null)
-        }}
-        onBlur={suggestCategory}
-        placeholder="Recurring item, e.g. Milk"
-        aria-label="Recurring item name"
-        className={`w-full ${INPUT}`}
-        autoFocus={Boolean(initial)}
-      />
+    <form onSubmit={handleSubmit} className="p-3 rounded-2xl bg-soft">
       <div className="flex gap-2">
+        <input
+          type="text"
+          value={name}
+          onChange={(e) => {
+            setName(e.target.value)
+            setError(null)
+          }}
+          onBlur={suggestCategory}
+          placeholder={initial ? 'Name' : 'Add a recurring item, e.g. Milk'}
+          aria-label="Recurring item name"
+          autoComplete="off"
+          className={`flex-1 min-w-0 ${INPUT}`}
+          autoFocus={Boolean(initial)}
+        />
         <input
           type="text"
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
           placeholder="Qty"
           aria-label="Quantity"
-          className={`w-24 ${INPUT}`}
+          autoComplete="off"
+          className={`w-[72px] ${INPUT}`}
         />
-        <select
-          value={categoryId}
-          onChange={(e) => setCategoryId(e.target.value ? Number(e.target.value) : '')}
-          aria-label="Category"
-          className={`flex-1 min-w-0 ${INPUT}`}
-        >
-          <option value="">No category</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>{c.name}</option>
-          ))}
-        </select>
       </div>
 
-      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      <div className="expander" data-collapsed={!open} aria-hidden={!open} inert={!open}>
+        <div>
+          <div className="pt-2.5">
+            <CategoryChips categories={categories} value={categoryId} onChange={setCategoryId} />
+          </div>
 
-      <div className="flex gap-2 justify-end">
-        {onCancel && (
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={saving}
-            className="px-3 py-1.5 text-sm text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-300 disabled:opacity-40"
-          >
-            Cancel
-          </button>
-        )}
-        <button
-          type="submit"
-          disabled={!name.trim() || saving}
-          className="relative px-4 py-1.5 rounded-lg bg-amber-500 dark:bg-amber-600 text-white text-sm font-semibold hover:bg-amber-600 dark:hover:bg-amber-700 disabled:opacity-40 transition-colors"
-        >
-          <span className={saving ? 'invisible' : ''}>{submitLabel}</span>
-          {saving && (
-            <span className="absolute inset-0 flex items-center justify-center">
-              <span className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
-            </span>
+          {error && (
+            <p role="alert" className="mt-2.5 text-[13px] font-semibold text-danger">
+              {error}
+            </p>
           )}
-        </button>
+
+          <div className="flex justify-end gap-2 mt-3">
+            {onCancel && (
+              <button
+                type="button"
+                onClick={onCancel}
+                disabled={saving}
+                className="h-10 px-3.5 text-sm font-semibold text-mute hover:text-ink disabled:opacity-40"
+              >
+                Cancel
+              </button>
+            )}
+            <button
+              type="submit"
+              disabled={!name.trim() || saving}
+              className="relative h-10 px-[18px] rounded-xl bg-ink text-bg text-sm font-semibold disabled:opacity-40"
+            >
+              <span className={saving ? 'invisible' : ''}>{submitLabel}</span>
+              {saving && (
+                <span className="absolute inset-0 flex items-center justify-center">
+                  <Spinner size={14} />
+                </span>
+              )}
+            </button>
+          </div>
+        </div>
       </div>
     </form>
   )

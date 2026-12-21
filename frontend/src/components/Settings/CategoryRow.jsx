@@ -2,8 +2,11 @@ import { useState } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import useStore from '../../store/useStore'
+import { aisleHue } from '../../utils/aisles'
+import { BinIcon, GripIcon } from '../Icons'
+import { Spinner } from '../LoadingSpinner'
 
-export default function CategoryRow({ category }) {
+export default function CategoryRow({ category, count = 0 }) {
   const { updateCategory, deleteCategory } = useStore()
   const [editing, setEditing] = useState(false)
   const [editName, setEditName] = useState(category.name)
@@ -21,6 +24,7 @@ export default function CategoryRow({ category }) {
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
+    zIndex: isDragging ? 10 : undefined,
   }
 
   const handleSave = async () => {
@@ -53,20 +57,23 @@ export default function CategoryRow({ category }) {
     <div
       ref={setNodeRef}
       style={style}
-      className={`flex items-center gap-2 bg-white dark:bg-slate-800 rounded-xl border border-gray-100 dark:border-slate-700 px-3 py-2.5 ${
-        isDragging ? 'opacity-50 shadow-lg' : ''
+      className={`relative flex items-center gap-1 min-h-[50px] bg-bg border-b border-line rounded-[10px] ${
+        isDragging ? 'shadow-[0_10px_28px_rgba(0,0,0,.18)]' : ''
       }`}
     >
       <button
         {...attributes}
         {...listeners}
         aria-label={`Reorder ${category.name}`}
-        className="p-1 text-gray-300 dark:text-slate-600 hover:text-gray-500 dark:hover:text-slate-400 cursor-grab active:cursor-grabbing touch-none"
+        className="w-9 h-11 -ml-2.5 flex items-center justify-center text-box hover:text-mute cursor-grab active:cursor-grabbing touch-none flex-none"
       >
-        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
-        </svg>
+        <GripIcon />
       </button>
+      <span
+        aria-hidden
+        className="w-2 h-2 rounded-full flex-none"
+        style={{ background: aisleHue(category.id) }}
+      />
 
       {editing ? (
         <input
@@ -75,6 +82,7 @@ export default function CategoryRow({ category }) {
           onChange={(e) => setEditName(e.target.value)}
           onBlur={handleSave}
           aria-label="Category name"
+          autoComplete="off"
           onKeyDown={(e) => {
             if (e.key === 'Enter') handleSave()
             if (e.key === 'Escape') {
@@ -82,30 +90,31 @@ export default function CategoryRow({ category }) {
               setEditing(false)
             }
           }}
-          className="flex-1 px-2 py-1 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-slate-100 text-base focus:outline-none focus:ring-2 focus:ring-amber-400"
+          className="flex-1 min-w-0 h-[38px] ml-1.5 px-2.5 rounded-[10px] bg-soft outline-none text-base shadow-[inset_0_0_0_1.5px_var(--ink)]"
           autoFocus
         />
       ) : (
-        <span
-          className="flex-1 text-sm text-gray-800 dark:text-slate-200 cursor-pointer"
+        <button
+          type="button"
           onClick={() => setEditing(true)}
+          className="flex-1 min-w-0 min-h-12 pl-1.5 flex items-center gap-2 text-left"
         >
-          {category.name}
-        </span>
+          <span className="flex-1 text-base font-medium truncate">{category.name}</span>
+          {count > 0 && (
+            <span className="text-xs text-mute">
+              {count} {count === 1 ? 'item' : 'items'}
+            </span>
+          )}
+        </button>
       )}
 
       <button
         onClick={handleDelete}
         disabled={deleting}
         aria-label={`Delete ${category.name}`}
-        className="p-1 text-gray-300 dark:text-slate-600 hover:text-red-400 dark:hover:text-red-400 transition-colors disabled:opacity-40"
+        className="w-10 h-11 -mr-2.5 flex items-center justify-center text-mute hover:text-danger disabled:opacity-40 flex-none"
       >
-        {deleting
-          ? <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin inline-block" />
-          : <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
-            </svg>
-        }
+        {deleting ? <Spinner size={14} /> : <BinIcon />}
       </button>
     </div>
   )
