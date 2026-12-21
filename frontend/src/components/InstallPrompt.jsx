@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react'
-import { ListTabIcon } from './Icons'
 
 export default function InstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState(null)
@@ -26,9 +25,13 @@ export default function InstallPrompt() {
 
   return (
     <div className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+96px)] inset-x-3 z-40 max-w-lg mx-auto animate-rise flex items-center gap-3 p-3 rounded-[18px] bg-bg ring-1 ring-line shadow-[var(--shadow-pop)]">
-      <span className="w-11 h-11 rounded-xl bg-ink text-bg flex items-center justify-center flex-none">
-        <ListTabIcon />
-      </span>
+      <img
+        src="/apple-touch-icon.png"
+        alt=""
+        width={44}
+        height={44}
+        className="w-11 h-11 rounded-xl flex-none ring-1 ring-line"
+      />
       <div className="flex-1 min-w-0">
         <p className="text-[15px] font-semibold">Install Groceries</p>
         <p className="text-xs text-mute">Add it to your home screen</p>
