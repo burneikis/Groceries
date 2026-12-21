@@ -2,7 +2,7 @@ import { useId } from 'react'
 import { aisleHue } from '../../utils/aisles'
 
 /**
- * Pick one category from a row of coloured chips (radio buttons underneath,
+ * Pick one aisle (category) from a row of coloured chips (radio buttons underneath,
  * so they work with a keyboard and screen readers).
  *
  * @param {object} props
@@ -10,14 +10,14 @@ import { aisleHue } from '../../utils/aisles'
  * @param {number|''|null} props.value - selected id, or ''/null for none
  * @param {(id: number|'') => void} props.onChange
  * @param {string} [props.label] - accessible name of the group
- * @param {string} [props.noneLabel] - text of the "no category" chip
+ * @param {string} [props.noneLabel] - text of the "no aisle" chip
  */
 export default function CategoryChips({
   categories,
   value,
   onChange,
-  label = 'Category',
-  noneLabel = 'No category',
+  label = 'Aisle',
+  noneLabel = 'No aisle',
 }) {
   const name = useId()
   const options = [...categories.map((c) => ({ id: c.id, name: c.name })), { id: '', name: noneLabel }]

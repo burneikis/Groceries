@@ -53,7 +53,7 @@ export default function AddItemForm() {
   const aisleName =
     aisle === undefined
       ? 'Auto'
-      : (categories.find((c) => c.id === aisle)?.name ?? 'Uncategorized')
+      : (categories.find((c) => c.id === aisle)?.name ?? 'No aisle')
 
   const cycleAisle = () => {
     const ids = categories.map((c) => c.id)
@@ -143,7 +143,7 @@ export default function AddItemForm() {
           <button
             type="button"
             onClick={cycleAisle}
-            aria-label={`Change category, now ${aisleName}`}
+            aria-label={`Change aisle, now ${aisleName}`}
             className="h-[30px] px-2.5 rounded-full flex items-center gap-1.5 shadow-[inset_0_0_0_1px_var(--line)] text-[13px] font-semibold text-ink"
           >
             <span

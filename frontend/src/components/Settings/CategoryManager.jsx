@@ -60,8 +60,8 @@ export default function CategoryManager() {
           type="text"
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
-          placeholder="New category"
-          aria-label="New category name"
+          placeholder="New aisle"
+          aria-label="New aisle name"
           autoComplete="off"
           className="flex-1 min-w-0 h-11 px-3.5 rounded-xl bg-soft outline-none text-base focus:shadow-[inset_0_0_0_1.5px_var(--ink)]"
         />

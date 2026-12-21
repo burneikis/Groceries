@@ -50,12 +50,12 @@ test.describe('Grocery list', () => {
     expect(milk).toMatchObject({ name: 'Milk', amount: '2L' });
   });
 
-  test('new items without a known category go under Uncategorized', async ({ page }) => {
+  test('new items without a known aisle go under No aisle', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('textbox', { name: 'Item name' }).fill('Mystery thing');
     await page.getByRole('textbox', { name: 'Item name' }).press('Enter');
     await expect(
-      categoryGroup(page, 'Uncategorized').getByRole('button', { name: 'Check Mystery thing' })
+      categoryGroup(page, 'No aisle').getByRole('button', { name: 'Check Mystery thing' })
     ).toBeVisible();
   });
 

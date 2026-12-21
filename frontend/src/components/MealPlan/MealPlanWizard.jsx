@@ -160,7 +160,7 @@ export default function MealPlanWizard() {
   const stepCount = hasRecurring ? 4 : 3
   const stepNo = stepNumbers[step] ?? 1
 
-  // Group the review by category, like the list.
+  // Group the review by aisle, like the list.
   const categoryOf = new Map()
   selected.forEach((recipe) =>
     (recipe.ingredients ?? []).forEach((ing) => {
@@ -174,7 +174,7 @@ export default function MealPlanWizard() {
   })
   const reviewGroups = [
     ...categories.map((c) => ({ id: c.id, name: c.name })),
-    { id: null, name: 'Uncategorized' },
+    { id: null, name: 'No aisle' },
   ]
     .map((group) => ({
       ...group,

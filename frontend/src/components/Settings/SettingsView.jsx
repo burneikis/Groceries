@@ -14,7 +14,7 @@ export default function SettingsView() {
   useEffect(() => {
     fetchCategories()
     fetchRecurringItems()
-    // Item counts per category.
+    // Item counts per aisle.
     fetchItems()
   }, [fetchCategories, fetchRecurringItems, fetchItems])
 
@@ -37,7 +37,7 @@ export default function SettingsView() {
       </section>
 
       <section>
-        <h2 className={`mt-7 mb-2 ${SECTION_HEADING}`}>Categories</h2>
+        <h2 className={`mt-7 mb-2 ${SECTION_HEADING}`}>Aisles</h2>
         <CategoryManager />
       </section>
     </div>

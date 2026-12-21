@@ -191,11 +191,11 @@ describe('editing', () => {
     });
   });
 
-  it('sends a null category when "No category" is chosen', async () => {
+  it('sends a null category when "No aisle" is chosen', async () => {
     const user = userEvent.setup();
     await openEditor(user);
 
-    await user.click(screen.getByRole('radio', { name: 'No category' }));
+    await user.click(screen.getByRole('radio', { name: 'No aisle' }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(updateItem).toHaveBeenCalledWith(1, expect.objectContaining({ category_id: null }));

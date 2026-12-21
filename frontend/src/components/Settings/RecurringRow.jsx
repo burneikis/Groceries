@@ -58,7 +58,7 @@ export default function RecurringRow({ recurring }) {
           {recurring.name}
           {recurring.amount && <span className="ml-1.5 text-mute font-normal">{recurring.amount}</span>}
         </span>
-        <span className="text-xs text-mute truncate max-w-[40%]">{categoryName ?? 'No category'}</span>
+        <span className="text-xs text-mute truncate max-w-[40%]">{categoryName ?? 'No aisle'}</span>
       </button>
 
       <button

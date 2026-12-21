@@ -33,7 +33,7 @@ test.describe('Recipes', () => {
     await page.getByRole('textbox', { name: 'Ingredient name' }).fill('Mince');
     await page.getByRole('textbox', { name: 'Ingredient quantity' }).fill('500g');
     await page
-      .getByRole('combobox', { name: 'Ingredient category' })
+      .getByRole('combobox', { name: 'Ingredient aisle' })
       .selectOption({ label: 'Meat & Seafood' });
 
     // New ingredients are added to the top.
@@ -61,7 +61,7 @@ test.describe('Recipes', () => {
     await page.getByRole('textbox', { name: 'Ingredient name' }).fill('Butter');
     await page.getByRole('textbox', { name: 'Ingredient quantity' }).click(); // blur the name
 
-    await expect(page.getByRole('combobox', { name: 'Ingredient category' })).toHaveValue(
+    await expect(page.getByRole('combobox', { name: 'Ingredient aisle' })).toHaveValue(
       String(dairyId)
     );
   });

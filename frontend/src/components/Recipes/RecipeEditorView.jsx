@@ -288,13 +288,13 @@ export default function RecipeEditorView() {
               />
               <select
                 value={ing.category_id}
-                aria-label="Ingredient category"
+                aria-label="Ingredient aisle"
                 onChange={(e) =>
                   updateIngredient(index, 'category_id', e.target.value ? Number(e.target.value) : '')
                 }
                 className={`flex-1 min-w-0 ${INPUT}`}
               >
-                <option value="">Category</option>
+                <option value="">Aisle</option>
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}

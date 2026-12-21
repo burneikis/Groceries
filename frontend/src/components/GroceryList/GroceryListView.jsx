@@ -50,7 +50,7 @@ export default function GroceryListView() {
 
   const sections = [
     ...(uncategorized.length > 0
-      ? [{ category: { id: null, name: 'Uncategorized' }, items: uncategorized }]
+      ? [{ category: { id: null, name: 'No aisle' }, items: uncategorized }]
       : []),
     ...grouped,
   ]

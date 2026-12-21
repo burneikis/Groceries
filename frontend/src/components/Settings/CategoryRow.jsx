@@ -43,7 +43,7 @@ export default function CategoryRow({ category, count = 0 }) {
   }
 
   const handleDelete = async () => {
-    if (!window.confirm(`Delete "${category.name}"?`)) return
+    if (!window.confirm(`Delete the "${category.name}" aisle? Anything in it moves to No aisle.`)) return
     setDeleting(true)
     try {
       await deleteCategory(category.id)
@@ -81,7 +81,7 @@ export default function CategoryRow({ category, count = 0 }) {
           value={editName}
           onChange={(e) => setEditName(e.target.value)}
           onBlur={handleSave}
-          aria-label="Category name"
+          aria-label="Aisle name"
           autoComplete="off"
           onKeyDown={(e) => {
             if (e.key === 'Enter') handleSave()

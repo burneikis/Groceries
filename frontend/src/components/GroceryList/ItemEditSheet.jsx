@@ -6,7 +6,7 @@ import { Spinner } from '../LoadingSpinner'
 
 const FIELD = 'w-full h-11 px-3 rounded-xl bg-soft outline-none text-base focus:shadow-[inset_0_0_0_1.5px_var(--ink)]'
 
-/** Edit an item's name, quantity, note and category, or delete it. */
+/** Edit an item's name, quantity, note and aisle, or delete it. */
 export default function ItemEditSheet({ item, onClose }) {
   const { updateItem, deleteItem, categories } = useStore()
   const [name, setName] = useState(item.name)
@@ -76,7 +76,7 @@ export default function ItemEditSheet({ item, onClose }) {
           </label>
         </div>
 
-        <p className="text-xs font-semibold text-mute mt-3.5 mb-1.5">Category</p>
+        <p className="text-xs font-semibold text-mute mt-3.5 mb-1.5">Aisle</p>
         <CategoryChips categories={categories} value={categoryId} onChange={setCategoryId} />
 
         <div className="flex items-center gap-2 mt-5">
