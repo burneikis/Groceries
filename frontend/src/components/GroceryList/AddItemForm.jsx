@@ -55,11 +55,11 @@ export default function AddItemForm() {
       ? 'Auto'
       : (categories.find((c) => c.id === aisle)?.name ?? NO_AISLE_LABEL)
 
-  const cycleAisle = () => {
-    const ids = categories.map((c) => c.id)
-    const next = ids[ids.indexOf(aisle) + 1]
-    setChosen(next) // past the last one, back to the guess
-  }
+  // What "automatic" would pick, for the first option of the picker.
+  const guessName =
+    guess === undefined
+      ? 'best guess'
+      : (categories.find((c) => c.id === guess)?.name ?? NO_AISLE_LABEL)
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -140,19 +140,30 @@ export default function AddItemForm() {
           <span className="font-semibold text-ink truncate max-w-[45%]">{trimmed}</span>
           {amount.trim() && <span>· {amount.trim()}</span>}
           <span>· goes in</span>
-          <button
-            type="button"
-            onClick={cycleAisle}
-            aria-label={`Change aisle, now ${aisleName}`}
-            className="h-[30px] px-2.5 rounded-full flex items-center gap-1.5 shadow-[inset_0_0_0_1px_var(--line)] text-[13px] font-semibold text-ink"
-          >
+          {/* A native picker sits invisibly over the chip, so a tap opens the
+              phone's own list of aisles. */}
+          <label className="relative h-[30px] px-2.5 rounded-full flex items-center gap-1.5 shadow-[inset_0_0_0_1px_var(--line)] text-[13px] font-semibold text-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ink">
             <span
+              aria-hidden
               className="w-2 h-2 rounded-full"
               style={{ background: aisle === undefined ? 'var(--box)' : aisleHue(aisle) }}
             />
-            {aisleName}
-            <UpDownIcon />
-          </button>
+            <span aria-hidden>{aisleName}</span>
+            <UpDownIcon aria-hidden />
+            <select
+              value={chosen ?? ''}
+              onChange={(e) => setChosen(e.target.value ? Number(e.target.value) : undefined)}
+              aria-label={`Aisle for ${trimmed}`}
+              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer text-base appearance-none"
+            >
+              <option value="">Automatic ({guessName})</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
       )}
     </form>

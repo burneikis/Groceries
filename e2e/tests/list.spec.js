@@ -73,6 +73,17 @@ test.describe('Grocery list', () => {
     ).toBeVisible();
   });
 
+  test('files a new item in the aisle picked while adding', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('textbox', { name: 'Item name' }).fill('Crumpets');
+    await page.getByRole('combobox', { name: 'Aisle for Crumpets' }).selectOption({ label: 'Bakery' });
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+
+    await expect(
+      categoryGroup(page, 'Bakery').getByRole('button', { name: 'Check Crumpets' })
+    ).toBeVisible();
+  });
+
   test('groups items by category in the category order', async ({ page, api }) => {
     await api.addItem({ name: 'Cheese', category: 'Dairy & Eggs' });
     await api.addItem({ name: 'Carrots', category: 'Fruit & Vegetables' });
