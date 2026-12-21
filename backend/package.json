@@ -4,6 +4,9 @@
   "description": "Backend API for shared grocery list PWA",
   "type": "module",
   "main": "src/server.js",
+  "bin": {
+    "groceries": "bin/groceries.js"
+  },
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",

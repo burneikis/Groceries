@@ -94,6 +94,34 @@ pm2 start ecosystem.config.cjs
 
 The app will be available at http://localhost:3000
 
+## Command Line (for people and AI agents)
+
+`groceries` is a small command-line tool for everything the app does: the list,
+recipes, the dinner plan and recurring items. It calls the running server's API,
+so changes show up live in every open app. It never touches the database file.
+
+```bash
+# Inside the Docker container (talks to localhost:3000)
+docker exec groceries groceries list
+docker exec groceries groceries add milk "sourdough bread" --category bakery
+
+# From anywhere that can reach the server, e.g. over Tailscale
+cd backend && npm link            # or run ./backend/bin/groceries.js directly
+export GROCERIES_URL=http://groceries.lan:3000
+groceries tick milk
+groceries dinners plan pancakes tacos --skip eggs --recurring milk
+groceries recipe to-list pancakes --json
+```
+
+Items, recipes and categories can be named (case and plurals don't matter) or
+given by id. Adding an item that is already on the list is skipped, so an agent
+can safely retry. `--json` prints machine-readable output, and `groceries --help`
+lists every command. Exit codes: 0 success, 1 server or network error, 2 usage
+error or no match.
+
+The API has no authentication, so keep the server reachable only on your own
+network or tailnet.
+
 ## Project Structure
 
 ```
