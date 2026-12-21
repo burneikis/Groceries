@@ -20,6 +20,9 @@ COPY backend/ ./
 COPY --from=backend-build /app/backend/node_modules ./node_modules
 COPY --from=frontend-build /app/frontend/dist ./public
 
+# Command-line access for people and agents: `docker exec groceries groceries list`
+RUN chmod +x bin/groceries.js && ln -s /app/bin/groceries.js /usr/local/bin/groceries
+
 ENV NODE_ENV=production
 ENV PORT=3000
 ENV DATABASE_PATH=./data/grocery.db
