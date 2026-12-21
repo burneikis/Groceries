@@ -12,15 +12,15 @@ export default function RecurringManager() {
   const sorted = sortRecurring(recurringItems, categories)
 
   return (
-    <div className="space-y-3">
+    <div>
       <RecurringForm onSubmit={createRecurringItem} submitLabel="Add" resetOnSubmit />
 
       {sorted.length === 0 ? (
-        <p className="text-sm text-gray-400 dark:text-slate-500">
-          No recurring items yet. They show up in the dinner wizard so you can add them in one go.
+        <p className="mt-3 text-sm text-mute">
+          No recurring items yet. They show up in the dinner planner so you can add them in one go.
         </p>
       ) : (
-        <div className="space-y-1">
+        <div className="mt-1.5">
           {sorted.map((recurring) => (
             <RecurringRow key={recurring.id} recurring={recurring} />
           ))}

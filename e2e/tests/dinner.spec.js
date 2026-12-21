@@ -61,7 +61,7 @@ test.describe("What's for dinner? wizard", () => {
     // Step 1: how many dinners.
     await countButton(page, 3).click();
     await expect(countButton(page, 3)).toHaveAttribute('aria-pressed', 'true');
-    await page.getByRole('button', { name: 'Start' }).click();
+    await page.getByRole('button', { name: 'Suggest dinners' }).click();
 
     // Step 2: suggestions come only from regular recipes.
     await expect.poll(async () => (await suggestionTitles(page)).sort()).toEqual([
@@ -91,7 +91,7 @@ test.describe("What's for dinner? wizard", () => {
 
     await lettuce.uncheck();
     await expect(page.getByText('4 of 5 items will be added.')).toBeVisible();
-    await page.getByRole('button', { name: 'Add to list' }).click();
+    await page.getByRole('button', { name: /^Add \d+ to the list$/ }).click();
 
     // Done.
     await expect(page.getByText(/\d+ items added to your list\./)).toBeVisible();
@@ -122,7 +122,7 @@ test.describe("What's for dinner? wizard", () => {
     await seedRegulars(api, ['Chilli', 'Risotto', 'Lasagne', 'Burgers', 'Curry']);
     await page.goto('/dinner');
     await countButton(page, 3).click();
-    await page.getByRole('button', { name: 'Start' }).click();
+    await page.getByRole('button', { name: 'Suggest dinners' }).click();
     await expect.poll(async () => (await suggestionTitles(page)).length).toBe(3);
 
     // Swap the first dinner for one that wasn't shown.
@@ -153,7 +153,7 @@ test.describe("What's for dinner? wizard", () => {
   test('skips the recurring step when there are no recurring items', async ({ page, api }) => {
     await seedRegulars(api, ['Omelette']);
     await page.goto('/dinner');
-    await page.getByRole('button', { name: 'Start' }).click();
+    await page.getByRole('button', { name: 'Suggest dinners' }).click();
 
     await expect.poll(() => suggestionTitles(page)).toEqual(['Omelette']);
     await page.getByRole('button', { name: 'Review ingredients' }).click();
@@ -167,7 +167,7 @@ test.describe("What's for dinner? wizard", () => {
   test('explains what to do when there are no regular recipes', async ({ page, api }) => {
     await api.addRecipe({ name: 'Occasional', ingredients: [{ name: 'Thing' }] });
     await page.goto('/dinner');
-    await page.getByRole('button', { name: 'Start' }).click();
+    await page.getByRole('button', { name: 'Suggest dinners' }).click();
 
     await expect(page.getByText('No regular recipes yet')).toBeVisible();
     await expect(page.getByRole('button', { name: /Next|Review ingredients/ })).toBeDisabled();
@@ -178,7 +178,7 @@ test.describe("What's for dinner? wizard", () => {
     await api.addRecurring({ name: 'Yoghurt' });
     await page.goto('/dinner');
     await countButton(page, 3).click();
-    await page.getByRole('button', { name: 'Start' }).click();
+    await page.getByRole('button', { name: 'Suggest dinners' }).click();
     await expect.poll(async () => (await suggestionTitles(page)).length).toBe(2);
     const shown = await suggestionTitles(page);
 
@@ -193,7 +193,7 @@ test.describe("What's for dinner? wizard", () => {
     // Cancelling throws the saved progress away.
     await page.getByRole('button', { name: 'Cancel' }).click();
     await page.goto('/dinner');
-    await expect(page.getByRole('button', { name: 'Start' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Suggest dinners' })).toBeVisible();
   });
 
   test('does not suggest dinners that are already on the list', async ({ page, api }) => {
@@ -206,19 +206,19 @@ test.describe("What's for dinner? wizard", () => {
     await api.call('POST', `/recipes/${onList.id}/add-to-list`);
 
     await page.goto('/dinner');
-    await page.getByRole('button', { name: 'Start' }).click();
+    await page.getByRole('button', { name: 'Suggest dinners' }).click();
     await expect.poll(() => suggestionTitles(page)).toEqual(['Fresh idea']);
   });
 
-  test('needs a connection to start', async ({ page, context }) => {
+  test('needs a connection to suggest dinners', async ({ page, context }) => {
     await page.goto('/dinner');
-    await expect(page.getByRole('button', { name: 'Start' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Suggest dinners' })).toBeEnabled();
 
     await context.setOffline(true);
-    await expect(page.getByRole('button', { name: 'Start' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Suggest dinners' })).toBeDisabled();
     await expect(page.getByText('Suggestions need a connection.')).toBeVisible();
 
     await context.setOffline(false);
-    await expect(page.getByRole('button', { name: 'Start' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Suggest dinners' })).toBeEnabled();
   });
 });

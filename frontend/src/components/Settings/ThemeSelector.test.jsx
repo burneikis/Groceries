@@ -36,16 +36,14 @@ describe('ThemeSelector', () => {
     useStore.setState({ theme: 'dark' });
     render(<ThemeSelector />);
 
-    const active = screen.getByText('Dark').closest('button');
-    expect(active.className).toContain('border-amber-500');
+    expect(screen.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('does not highlight the inactive options', () => {
     useStore.setState({ theme: 'dark' });
     render(<ThemeSelector />);
 
-    const inactive = screen.getByText('Light').closest('button');
-    expect(inactive.className).not.toContain('border-amber-500');
+    expect(screen.getByRole('button', { name: 'Light' })).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('lets every option be chosen', async () => {

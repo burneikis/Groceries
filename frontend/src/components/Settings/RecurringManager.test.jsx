@@ -72,9 +72,7 @@ describe('RecurringManager', () => {
     await user.type(nameInput(), 'Rolls');
     await user.tab();
 
-    await waitFor(() =>
-      expect(screen.getAllByRole('combobox', { name: 'Category' })[0]).toHaveValue('2')
-    );
+    await waitFor(() => expect(screen.getAllByRole('radio', { name: 'Bakery' })[0]).toBeChecked());
   });
 
   it('rejects a duplicate name inline without saving', async () => {
@@ -128,6 +126,6 @@ describe('RecurringManager', () => {
   it('explains what recurring items are for when there are none', () => {
     useStore.setState({ recurringItems: [] });
     render(<RecurringManager />);
-    expect(screen.getByText(/dinner wizard/)).toBeInTheDocument();
+    expect(screen.getByText(/dinner planner/)).toBeInTheDocument();
   });
 });

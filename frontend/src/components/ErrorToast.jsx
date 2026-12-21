@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import useStore from '../store/useStore'
+import { CloseIcon } from './Icons'
 
 export default function ErrorToast() {
   const error = useStore((s) => s.error)
@@ -15,20 +16,19 @@ export default function ErrorToast() {
   if (!error) return null
 
   return (
-    <div className="fixed top-4 left-4 right-4 z-50 max-w-lg mx-auto animate-slide-down">
-      <div className="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-xl px-4 py-3 flex items-center gap-3 shadow-lg">
-        <svg className="w-5 h-5 text-red-500 dark:text-red-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />
-        </svg>
-        <p className="flex-1 text-sm text-red-800 dark:text-red-300">{error}</p>
+    <div className="fixed top-[calc(env(safe-area-inset-top,0px)+54px)] inset-x-0 z-50 px-5 flex justify-center">
+      <div
+        role="alert"
+        className="animate-drop w-full max-w-[350px] flex items-center gap-2.5 py-3 pl-3.5 pr-2 rounded-[14px] bg-bg ring-1 ring-line shadow-[var(--shadow-pop)]"
+      >
+        <span aria-hidden className="w-2 h-2 rounded-full bg-danger flex-none" />
+        <p className="flex-1 text-sm leading-snug font-medium">{error}</p>
         <button
           onClick={clearError}
           aria-label="Dismiss error"
-          className="text-red-400 dark:text-red-500 hover:text-red-600 dark:hover:text-red-300 p-1"
+          className="w-9 h-9 flex items-center justify-center rounded-full text-mute hover:text-ink"
         >
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
-          </svg>
+          <CloseIcon />
         </button>
       </div>
     </div>

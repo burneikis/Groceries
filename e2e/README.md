@@ -27,28 +27,32 @@ Tests run at phone size (Pixel 7) in Chromium, one at a time.
 The tests find things the way a person (or a screen reader) would: by button
 labels, form labels, headings and link names, never by CSS classes or layout.
 A few icon-only buttons had no label, so they now have invisible
-`aria-label`s. Keep these labels (and the `role="group"` with the category
+`aria-label`s. Keep these labels (and the `role="group"` with the aisle
 name on each list section) in the new design and the tests will carry over:
+
+The app calls categories "aisles" everywhere a person can see or hear; the
+code, API and database still say `category`.
 
 | Element | Accessible name |
 | --- | --- |
 | Tick button on an item | `Check <name>` / `Uncheck <name>` (with `aria-pressed`) |
-| Bin button on an item | `Delete <name>` |
+| Delete in an item's edit sheet | `Delete item` |
 | Drag handle on an item | `Reorder <name>` |
-| List section for a category | group named `<category>`, header button with `aria-expanded` |
+| List section for an aisle | group named `<aisle>`, header button with `aria-expanded` |
 | Add item fields | `Item name`, `Quantity`, button `Add quantity` |
-| Item edit fields | `Item name`, `Quantity`, `Category` |
-| Recipe card bin | `Delete <recipe>` |
-| Recipe editor | `Back to recipes`, `Recipe name`, `Ingredient name`, `Ingredient quantity`, `Ingredient category`, `Remove ingredient` |
-| Settings categories | `New category name`, `Category name`, `Reorder <name>`, `Delete <name>` |
+| Item edit sheet | `Item name`, `Quantity`, `Note`, aisle chips (radios named after each aisle, plus `idk` for no aisle) |
+| Recipe editor delete | `Delete recipe` |
+| Recipe editor | `Back to recipes`, `Recipe name`, `Ingredient name`, `Ingredient quantity`, `Ingredient aisle`, `Remove ingredient` |
+| Settings aisles | `New aisle name`, `Aisle name`, `Reorder <name>`, `Delete <name>` |
 | Theme buttons | `Light`, `Dark`, `System` with `aria-pressed` |
 | Dinner count buttons | `3`, `4`, `5` with `aria-pressed` |
 | Error toast close | `Dismiss error` |
 
-Visible button text the tests also use: `Add`, `Save`, `Cancel`, `Clear N checked`,
-`+ New Recipe`, `Add your first ingredient`, `+ Add Ingredient`, `Added!`,
-`Remove`, `Start`, `Swap`, `Add another`, `Reshuffle all`, `Next`,
-`Review ingredients`, `Back`, `Add to list`, `Go to the list`, and the nav
+Visible button text the tests also use: `Add`, `Save`, `Cancel`, `Clear N ticked`,
+`New Recipe` (link label), `Add your first ingredient`, `Add ingredient`, `Added!`,
+`On list` (takes a recipe off the list), `Suggest dinners`, `Swap <recipe>`,
+`Remove <recipe>`, `Add another`, `Reshuffle all`, `Next`,
+`Review ingredients`, `Back`, `Add N to the list`, `Go to the list`, and the nav
 links `List`, `Recipes`, `Settings`. If the redesign renames one, update the
 test in the same change.
 
@@ -57,10 +61,10 @@ test in the same change.
 **Grocery list** (`list.spec.js`)
 - Empty state
 - Add an item with the button, with Enter, and with a quantity
-- Unknown items go under Uncategorized; learned items go to their category
-- Sections follow the category order
+- Unknown items go under idk (no aisle); learned items go to their aisle
+- Sections follow the aisle order
 - Tick off and untick; ticked items drop to the bottom of their section
-- Edit an item's name, quantity and category; cancel an edit
+- Edit an item's name, quantity and aisle; cancel an edit
 - Delete an item (confirm and cancel)
 - Clear all ticked items (confirm and cancel)
 - Collapse and expand a section
@@ -71,7 +75,7 @@ test in the same change.
 **Recipes** (`recipes.spec.js`)
 - Empty state
 - Create a recipe with ingredients (new ones go on top)
-- Ingredient category suggested from what the app has learned
+- Ingredient aisle suggested from what the app has learned
 - Remove an ingredient
 - Edit a recipe; leave with Back without saving
 - An unsaved new recipe is kept when switching tabs
@@ -93,10 +97,10 @@ test in the same change.
 
 **Settings** (`settings.spec.js`)
 - Light, dark and system themes; choice remembered
-- Recurring items: empty hint, add with quantity and category, learned
-  category, duplicate refused, edit, cancel edit, delete
-- Categories: default order, add, rename (list follows), Escape cancels,
-  delete moves items to Uncategorized, drag to reorder (list follows)
+- Recurring items: empty hint, add with quantity and aisle, learned
+  aisle, duplicate refused, edit, cancel edit, delete
+- Aisles: default order, add, rename (list follows), Escape cancels,
+  delete moves items to idk, drag to reorder (list follows)
 
 **App** (`app.spec.js`)
 - Bottom navigation, current tab marked, unknown address goes to the list

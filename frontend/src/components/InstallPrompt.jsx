@@ -24,20 +24,27 @@ export default function InstallPrompt() {
   }
 
   return (
-    <div className="fixed bottom-20 left-4 right-4 z-40 max-w-lg mx-auto bg-white dark:bg-slate-800 rounded-xl shadow-lg border border-gray-200 dark:border-slate-700 p-4 flex items-center gap-3 animate-slide-up">
-      <div className="flex-1">
-        <p className="text-sm font-medium text-gray-900 dark:text-slate-100">Install Groceries</p>
-        <p className="text-xs text-gray-500 dark:text-slate-400">Add to home screen for quick access</p>
+    <div className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+96px)] inset-x-3 z-40 max-w-lg mx-auto animate-rise flex items-center gap-3 p-3 rounded-[18px] bg-bg ring-1 ring-line shadow-[var(--shadow-pop)]">
+      <img
+        src="/apple-touch-icon.png"
+        alt=""
+        width={44}
+        height={44}
+        className="w-11 h-11 rounded-xl flex-none ring-1 ring-line"
+      />
+      <div className="flex-1 min-w-0">
+        <p className="text-[15px] font-semibold">Install Groceries</p>
+        <p className="text-xs text-mute">Add it to your home screen</p>
       </div>
       <button
         onClick={() => setDismissed(true)}
-        className="text-gray-400 dark:text-slate-500 hover:text-gray-600 dark:hover:text-slate-300 px-2 py-1 text-sm"
+        className="h-9 px-2 text-sm font-semibold text-mute hover:text-ink"
       >
         Later
       </button>
       <button
         onClick={handleInstall}
-        className="bg-amber-500 dark:bg-amber-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-amber-600 dark:hover:bg-amber-700 transition-colors"
+        className="h-9 px-3.5 rounded-full bg-ink text-bg text-sm font-semibold"
       >
         Install
       </button>

@@ -183,7 +183,7 @@ const useStore = create((set, get) => {
       document.documentElement.classList.toggle('dark', resolved === 'dark');
       document
         .querySelector('meta[name="theme-color"]')
-        ?.setAttribute('content', resolved === 'dark' ? '#0f172a' : '#ffffff');
+        ?.setAttribute('content', resolved === 'dark' ? '#0e0e11' : '#ffffff');
 
       set({ resolvedTheme: resolved });
     },

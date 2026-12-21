@@ -33,11 +33,11 @@ test.describe('Recipes', () => {
     await page.getByRole('textbox', { name: 'Ingredient name' }).fill('Mince');
     await page.getByRole('textbox', { name: 'Ingredient quantity' }).fill('500g');
     await page
-      .getByRole('combobox', { name: 'Ingredient category' })
+      .getByRole('combobox', { name: 'Ingredient aisle' })
       .selectOption({ label: 'Meat & Seafood' });
 
     // New ingredients are added to the top.
-    await page.getByRole('button', { name: /Add Ingredient/ }).click();
+    await page.getByRole('button', { name: /Add ingredient/i }).click();
     await page.getByRole('textbox', { name: 'Ingredient name' }).first().fill('Spaghetti');
 
     await save.click();
@@ -61,7 +61,7 @@ test.describe('Recipes', () => {
     await page.getByRole('textbox', { name: 'Ingredient name' }).fill('Butter');
     await page.getByRole('textbox', { name: 'Ingredient quantity' }).click(); // blur the name
 
-    await expect(page.getByRole('combobox', { name: 'Ingredient category' })).toHaveValue(
+    await expect(page.getByRole('combobox', { name: 'Ingredient aisle' })).toHaveValue(
       String(dairyId)
     );
   });
@@ -185,25 +185,31 @@ test.describe('Recipes', () => {
     await expect(pantry.getByText('for Pancakes')).toBeVisible();
     await expect(categoryGroup(page, 'Dairy & Eggs').getByRole('button', { name: 'Check Eggs' })).toBeVisible();
 
+    // Once on the list, the card's button shows "On list" and takes them off again.
     await nav(page, 'Recipes').click();
-    await card.getByRole('button', { name: 'Remove', exact: true }).click();
-    await expect(card.getByRole('button', { name: 'Remove', exact: true })).toHaveCount(0);
+    await card.getByRole('button', { name: /On list/ }).click();
+    await expect(card.getByRole('button', { name: /On list/ })).toHaveCount(0);
+    await expect(card.getByRole('button', { name: 'Add', exact: true })).toBeVisible();
     await expect.poll(async () => (await api.items()).length).toBe(0);
 
     await nav(page, 'List').click();
     await expect(page.getByText('Your list is empty')).toBeVisible();
   });
 
-  test('deletes a recipe after confirming', async ({ page, api }) => {
+  test('deletes a recipe from its editor after confirming', async ({ page, api }) => {
     await api.addRecipe({ name: 'Soup', ingredients: [{ name: 'Stock' }] });
     await page.goto('/recipes');
 
+    // Delete lives in the recipe editor, not on the card.
+    await recipeCard(page, 'Soup').getByRole('heading').click();
     dismissNextDialog(page);
-    await page.getByRole('button', { name: 'Delete Soup' }).click();
-    await expect(recipeCard(page, 'Soup')).toBeVisible();
+    await page.getByRole('button', { name: 'Delete recipe' }).click();
+    await expect(page).toHaveURL(/\/recipes\/\d+$/);
+    expect(await api.recipes()).toHaveLength(1);
 
     acceptNextDialog(page);
-    await page.getByRole('button', { name: 'Delete Soup' }).click();
+    await page.getByRole('button', { name: 'Delete recipe' }).click();
+    await expect(page).toHaveURL(/\/recipes$/);
     await expect(recipeCard(page, 'Soup')).toHaveCount(0);
     await expect(page.getByText('No recipes yet')).toBeVisible();
     expect(await api.recipes()).toHaveLength(0);

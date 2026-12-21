@@ -1,43 +1,70 @@
 @import "tailwindcss";
 
-@variant dark (&:is(.dark *));
+@custom-variant dark (&:where(.dark, .dark *));
 
-@theme {
-  --color-amber-50: #fffbeb;
-  --color-amber-100: #fef3c7;
-  --color-amber-200: #fde68a;
-  --color-amber-300: #fcd34d;
-  --color-amber-400: #fbbf24;
-  --color-amber-500: #f59e0b;
-  --color-amber-600: #d97706;
-  --color-amber-700: #b45309;
+/*
+ * Design tokens. Every colour in the app comes from these, so light and dark
+ * mode are just two sets of values. Aisle colours live in utils/aisles.js.
+ */
+:root {
+  --bg: #ffffff;
+  --ink: #17171b;
+  --mute: #6b6a72;
+  --line: #eeeef1;
+  --soft: #f4f4f6;
+  --box: #d2d1d8;
+  --danger: #c92a2f;
+  --scrim: rgba(17, 17, 22, 0.38);
+  --star: #e8a317;
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.16);
+}
 
-  --color-slate-50: #f8fafc;
-  --color-slate-100: #f1f5f9;
-  --color-slate-200: #e2e8f0;
-  --color-slate-300: #cbd5e1;
-  --color-slate-400: #94a3b8;
-  --color-slate-500: #64748b;
-  --color-slate-600: #475569;
-  --color-slate-700: #334155;
-  --color-slate-800: #1e293b;
-  --color-slate-900: #0f172a;
+.dark {
+  --bg: #0e0e11;
+  --ink: #f3f3f5;
+  --mute: #9c9ba4;
+  --line: #232328;
+  --soft: #1a1a1e;
+  --box: #3b3a42;
+  --danger: #ff6b6f;
+  --scrim: rgba(0, 0, 0, 0.6);
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-ink: var(--ink);
+  --color-mute: var(--mute);
+  --color-line: var(--line);
+  --color-soft: var(--soft);
+  --color-box: var(--box);
+  --color-danger: var(--danger);
+  --color-scrim: var(--scrim);
+  --color-star: var(--star);
+
+  --font-sans: 'Inter Tight Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', 'Inter Tight Variable', system-ui, sans-serif;
+
+  --ease-spring: cubic-bezier(0.3, 1.4, 0.5, 1);
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 * {
   -webkit-tap-highlight-color: transparent;
 }
 
-body {
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  background-color: #f9fafb;
-  color: #111827;
-  min-height: 100dvh;
+html {
+  background-color: var(--bg);
 }
 
-.dark body {
-  background-color: #0f172a;
-  color: #f1f5f9;
+body {
+  font-family: var(--font-sans);
+  background-color: var(--bg);
+  color: var(--ink);
+  min-height: 100dvh;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 0.45s, color 0.45s;
 }
 
 #root {
@@ -46,14 +73,59 @@ body {
   flex-direction: column;
 }
 
+input::placeholder,
+textarea::placeholder {
+  color: var(--mute);
+}
+
+/* Buttons give a little under the finger. */
+button,
+a.press {
+  transition: transform 0.25s var(--ease-spring), background-color 0.3s, color 0.3s, opacity 0.3s, box-shadow 0.3s;
+}
+
+button:not(:disabled):active,
+a.press:active {
+  transform: scale(0.96);
+}
+
+/* Inputs draw their own focus state; everything else gets a ring. */
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex='-1']:focus-visible {
+  outline: none;
+}
+
 /* Safe area insets for notched phones */
 .safe-area-pb {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Main content padding that accounts for fixed navbar (6rem) + safe area */
+/* Main content padding that accounts for the fixed tab bar + safe area */
 .main-content-pb {
-  padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(7rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* Collapsible block: animates its height between 0 and its content. */
+.expander {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 0.5s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.expander[data-collapsed='true'] {
+  grid-template-rows: 0fr;
+}
+
+.expander > * {
+  min-height: 0;
+  overflow: hidden;
 }
 
 /* Animations */
@@ -61,14 +133,19 @@ body {
   to { transform: rotate(360deg); }
 }
 
-@keyframes slide-down {
-  from { opacity: 0; transform: translateY(-1rem); }
-  to { opacity: 1; transform: translateY(0); }
+@keyframes screen-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
 }
 
-@keyframes slide-up {
-  from { opacity: 0; transform: translateY(1rem); }
-  to { opacity: 1; transform: translateY(0); }
+@keyframes push-in {
+  from { opacity: 0; transform: translateX(36px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: none; }
 }
 
 @keyframes fade-in {
@@ -76,14 +153,71 @@ body {
   to { opacity: 1; }
 }
 
-.animate-slide-down {
-  animation: slide-down 0.3s ease-out;
+@keyframes dialog-in {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: none; }
 }
 
-.animate-slide-up {
-  animation: slide-up 0.3s ease-out;
+@keyframes row-in {
+  from { opacity: 0; transform: translateX(40px); }
+  to { opacity: 1; transform: none; }
 }
 
-.animate-fade-in {
-  animation: fade-in 0.2s ease-out;
+@keyframes rise {
+  from { opacity: 0; transform: translateY(22px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes drop {
+  from { opacity: 0; transform: translateY(-16px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(0.72); }
+  70% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+@keyframes burst {
+  0% { transform: scale(0.6); opacity: 0.5; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+
+@keyframes count-up {
+  from { opacity: 0; transform: scale(0.6); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes shimmer {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+/* `backwards` (not `both`) so no transform lingers once an animation ends:
+   a leftover transform would trap position: fixed children. */
+.animate-screen-in { animation: screen-in 0.45s var(--ease-out-soft) backwards; }
+.animate-push-in { animation: push-in 0.45s var(--ease-out-soft) backwards; }
+.animate-sheet-up { animation: sheet-up 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; }
+.animate-dialog-in { animation: dialog-in 0.35s cubic-bezier(0.3, 1.4, 0.5, 1) backwards; }
+.animate-fade-in { animation: fade-in 0.3s ease-out backwards; }
+.animate-row-in { animation: row-in 0.6s cubic-bezier(0.2, 0.9, 0.25, 1.1) backwards; }
+.animate-rise { animation: rise 0.5s var(--ease-out-soft) backwards; }
+.animate-drop { animation: drop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards; }
+.animate-pop { animation: pop 0.45s cubic-bezier(0.3, 1.5, 0.5, 1) backwards; }
+.animate-burst { animation: burst 0.6s ease-out forwards; }
+.animate-count-up { animation: count-up 0.7s cubic-bezier(0.3, 1.5, 0.5, 1) backwards; }
+.animate-shimmer { animation: shimmer 1.2s ease-in-out infinite; }
+.animate-slide-down { animation: drop 0.3s ease-out backwards; }
+.animate-slide-up { animation: rise 0.3s ease-out backwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

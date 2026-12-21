@@ -82,18 +82,26 @@ describe('display', () => {
 
   it('strikes through a checked item', () => {
     renderRow({ item: item({ checked: 1 }) });
-    expect(screen.getByText('Milk').className).toContain('line-through');
+    // The strike is a line drawn across the name, not text-decoration.
+    const strike = screen.getByText('Milk').querySelector('[aria-hidden]');
+    expect(strike.style.width).not.toBe('0px');
+    expect(strike.style.width).not.toBe('');
+  });
+
+  it('draws no strike through an unchecked item', () => {
+    renderRow({ item: item() });
+    expect(screen.getByText('Milk').querySelector('[aria-hidden]').style.width).toBe('0px');
   });
 });
 
 describe('checking', () => {
-  it('checks immediately when it is the only item in its category', async () => {
+  it('checks once the tick animation has played', async () => {
     const user = userEvent.setup();
-    renderRow({ item: item(), categoryItemCount: 1 });
+    renderRow({ item: item() });
 
-    await user.click(screen.getAllByRole('button')[0]);
+    await user.click(screen.getByRole('button', { name: 'Check Milk' }));
 
-    expect(toggleItemCheck).toHaveBeenCalledWith(1, true);
+    await waitFor(() => expect(toggleItemCheck).toHaveBeenCalledWith(1, true));
   });
 
   it('unchecks immediately without waiting for an animation', async () => {
@@ -105,9 +113,9 @@ describe('checking', () => {
     expect(toggleItemCheck).toHaveBeenCalledWith(1, false);
   });
 
-  it('defers the check until the fade-out finishes when siblings exist', async () => {
+  it('defers the check until the tick animation finishes', async () => {
     const user = userEvent.setup();
-    renderRow({ item: item(), categoryItemCount: 3 });
+    renderRow({ item: item() });
 
     await user.click(screen.getAllByRole('button')[0]);
     expect(toggleItemCheck).not.toHaveBeenCalled(); // waiting out the animation
@@ -117,12 +125,16 @@ describe('checking', () => {
 });
 
 describe('deleting', () => {
+  // Delete lives in the edit sheet: tap the item, then Delete.
+  const openAndDelete = async (user) => {
+    renderRow({ item: item() });
+    await user.click(screen.getByText('Milk'));
+    await user.click(screen.getByRole('button', { name: 'Delete item' }));
+  };
+
   it('confirms before deleting', async () => {
     const user = userEvent.setup();
-    renderRow({ item: item() });
-
-    const buttons = screen.getAllByRole('button');
-    await user.click(buttons[buttons.length - 1]);
+    await openAndDelete(user);
 
     expect(window.confirm).toHaveBeenCalledWith('Delete "Milk"?');
     expect(deleteItem).toHaveBeenCalledWith(1);
@@ -131,10 +143,7 @@ describe('deleting', () => {
   it('does not delete when the confirmation is declined', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(false);
     const user = userEvent.setup();
-    renderRow({ item: item() });
-
-    const buttons = screen.getAllByRole('button');
-    await user.click(buttons[buttons.length - 1]);
+    await openAndDelete(user);
 
     expect(deleteItem).not.toHaveBeenCalled();
   });
@@ -170,21 +179,23 @@ describe('editing', () => {
     await user.clear(nameField);
     await user.type(nameField, '  Oat milk  ');
     await user.type(screen.getByPlaceholderText('Qty'), '1L');
-    await user.selectOptions(screen.getByRole('combobox'), '2');
+    await user.type(screen.getByRole('textbox', { name: 'Note' }), ' ripe ');
+    await user.click(screen.getByRole('radio', { name: 'Bakery' }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(updateItem).toHaveBeenCalledWith(1, {
       name: 'Oat milk',
       amount: '1L',
+      description: 'ripe',
       category_id: 2,
     });
   });
 
-  it('sends a null category when "No category" is chosen', async () => {
+  it('sends a null category when "idk" (no aisle) is chosen', async () => {
     const user = userEvent.setup();
     await openEditor(user);
 
-    await user.selectOptions(screen.getByRole('combobox'), '');
+    await user.click(screen.getByRole('radio', { name: 'idk' }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(updateItem).toHaveBeenCalledWith(1, expect.objectContaining({ category_id: null }));
@@ -206,7 +217,7 @@ describe('editing', () => {
 
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
-    await waitFor(() => expect(screen.queryByRole('combobox')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   it('stays open so edits are not lost when the save fails', async () => {
@@ -217,7 +228,7 @@ describe('editing', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled());
-    expect(screen.getByRole('combobox')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Edit item' })).toBeInTheDocument();
   });
 
   it('discards changes on cancel', async () => {

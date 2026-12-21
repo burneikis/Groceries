@@ -1,18 +1,23 @@
-import { useState, useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import useStore from '../../store/useStore'
+import { CheckIcon, GripIcon } from '../Icons'
+import ItemEditSheet from './ItemEditSheet'
+import { isFresh } from './freshItems'
 
-export default function ItemRow({ item, categoryItemCount = 1, draggable = false }) {
-  const { toggleItemCheck, deleteItem, updateItem, categories } = useStore()
+/** How long the tick animation plays before the item moves to the bottom. */
+const TICK_DELAY_MS = 420
+
+/** One line on the list: tick circle, name (tap to edit), quantity, drag handle. */
+export default function ItemRow({ item, hue, draggable = false }) {
+  const toggleItemCheck = useStore((s) => s.toggleItemCheck)
   const [editing, setEditing] = useState(false)
-  const [editName, setEditName] = useState(item.name)
-  const [editAmount, setEditAmount] = useState(item.amount || '')
-  const [editCategory, setEditCategory] = useState(item.category_id || '')
-  const [saving, setSaving] = useState(false)
+  const [ticking, setTicking] = useState(false)
+  const [fresh] = useState(() => isFresh(item.id))
 
   const isChecked = !!item.checked
-  const [fadingOut, setFadingOut] = useState(false)
+  const showChecked = isChecked || ticking
 
   const {
     attributes,
@@ -23,174 +28,141 @@ export default function ItemRow({ item, categoryItemCount = 1, draggable = false
     isDragging,
   } = useSortable({ id: item.id, disabled: !draggable })
 
-  const style = draggable ? {
-    transform: CSS.Transform.toString(transform),
-    transition: isDragging ? 'none' : transition,
-    zIndex: isDragging ? 10 : undefined,
-  } : {}
+  const style = draggable
+    ? {
+        transform: CSS.Transform.toString(transform),
+        transition: isDragging ? 'none' : transition,
+        zIndex: isDragging ? 10 : undefined,
+      }
+    : {}
 
-  // When the item lands at the bottom (checked + still collapsed), expand it in
+  // A fresh row is highlighted for a moment, then settles.
+  const [highlight, setHighlight] = useState(fresh)
   useEffect(() => {
-    if (fadingOut && isChecked) {
-      requestAnimationFrame(() => {
-        setFadingOut(false)
-      })
-    }
-  }, [fadingOut, isChecked])
-
-  const shouldAnimate = categoryItemCount > 1
+    if (!highlight) return
+    const timer = setTimeout(() => setHighlight(false), 900)
+    return () => clearTimeout(timer)
+  }, [highlight])
 
   const handleCheck = () => {
-    if (!isChecked && shouldAnimate) {
-      setFadingOut(true)
+    if (ticking) return
+    if (!isChecked) {
+      // Let the tick pop and the line draw across before the item moves.
+      setTicking(true)
       setTimeout(() => {
-        toggleItemCheck(item.id, true)
-      }, 300)
+        Promise.resolve(toggleItemCheck(item.id, true)).finally(() => setTicking(false))
+      }, TICK_DELAY_MS)
     } else {
-      toggleItemCheck(item.id, !isChecked)
+      toggleItemCheck(item.id, false)
     }
   }
 
-  const handleSave = async () => {
-    if (!editName.trim()) return
-    setSaving(true)
-    try {
-      await updateItem(item.id, {
-        name: editName.trim(),
-        amount: editAmount.trim() || null,
-        category_id: editCategory || null,
-      })
-      setEditing(false)
-    } catch (err) {
-      console.error('Failed to update item:', err)
-    } finally {
-      setSaving(false)
-    }
-  }
+  const sub = [
+    item.description,
+    item.recipe_name && `for ${item.recipe_name}`,
+    item.is_recurring ? 'recurring' : null,
+  ].filter(Boolean)
 
-  const handleDelete = () => {
-    if (!window.confirm(`Delete "${item.name}"?`)) return
-    deleteItem(item.id)
-  }
-
-  if (editing) {
-    return (
-      <div className="px-4 py-3 border-t border-gray-50 dark:border-slate-700 space-y-2">
-        <input
-          type="text"
-          value={editName}
-          onChange={(e) => setEditName(e.target.value)}
-          aria-label="Item name"
-          className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-slate-100 text-base focus:outline-none focus:ring-2 focus:ring-amber-400"
-          autoFocus
-        />
-        <div className="flex gap-2">
-          <input
-            type="text"
-            value={editAmount}
-            onChange={(e) => setEditAmount(e.target.value)}
-            placeholder="Qty"
-            aria-label="Quantity"
-            className="w-24 px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-slate-100 text-base focus:outline-none focus:ring-2 focus:ring-amber-400"
+  const details = (
+    <>
+      <span className="flex-1 min-w-0">
+        <span className="relative inline-block max-w-full text-[17px] font-medium tracking-[-0.01em] break-words">
+          {item.name}
+          <span
+            aria-hidden
+            className="absolute -left-0.5 top-[55%] h-[1.5px] bg-ink transition-[width] duration-400"
+            style={{
+              width: showChecked ? 'calc(100% + 4px)' : 0,
+              transitionTimingFunction: 'cubic-bezier(.65,0,.25,1)',
+            }}
           />
-          <select
-            value={editCategory}
-            onChange={(e) => setEditCategory(e.target.value ? Number(e.target.value) : '')}
-            aria-label="Category"
-            className="flex-1 px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 text-base bg-white dark:bg-slate-900 text-gray-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-400"
-          >
-            <option value="">No category</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
+        </span>
+        {sub.length > 0 && (
+          <span className="block text-xs text-mute mt-px truncate">
+            {sub.map((part, i) => (
+              <span key={`${i}-${part}`}>
+                {i > 0 && ' · '}
+                <span>{part}</span>
+              </span>
             ))}
-          </select>
-        </div>
-        <div className="flex gap-2 justify-end">
-          <button
-            onClick={() => setEditing(false)}
-            disabled={saving}
-            className="px-3 py-1.5 text-sm text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-300 disabled:opacity-40"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={handleSave}
-            disabled={saving}
-            className="relative px-3 py-1.5 text-sm bg-amber-500 dark:bg-amber-600 text-white rounded-lg hover:bg-amber-600 dark:hover:bg-amber-700 disabled:opacity-40 flex items-center justify-center"
-          >
-            <span className={saving ? 'invisible' : ''}>Save</span>
-            {saving && <span className="absolute inset-0 flex items-center justify-center"><span className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" /></span>}
-          </button>
-        </div>
-      </div>
-    )
-  }
+          </span>
+        )}
+      </span>
+      {item.amount && (
+        <span className="text-sm text-mute tabular-nums flex-none max-w-[35%] truncate">{item.amount}</span>
+      )}
+    </>
+  )
 
   return (
-    <div
-      ref={setNodeRef}
-      style={style}
-      className={`flex items-center gap-3 px-4 py-3 border-t border-gray-50 dark:border-slate-700 group transition-all duration-300 ${fadingOut ? 'opacity-0 py-0 overflow-hidden' : ''} ${isDragging ? 'opacity-50 bg-gray-50 dark:bg-slate-700' : ''}`}
-    >
-      {draggable && (
-        <button
-          {...attributes}
-          {...listeners}
-          aria-label={`Reorder ${item.name}`}
-          className="p-0.5 text-gray-300 dark:text-slate-600 hover:text-gray-400 dark:hover:text-slate-500 cursor-grab active:cursor-grabbing touch-none flex-shrink-0"
-        >
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
-          </svg>
-        </button>
-      )}
-
-      <button
-        onClick={handleCheck}
-        aria-label={isChecked ? `Uncheck ${item.name}` : `Check ${item.name}`}
-        aria-pressed={isChecked}
-        className={`w-6 h-6 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-colors ${isChecked
-          ? 'bg-amber-500 dark:bg-amber-600 border-amber-500 dark:border-amber-600'
-          : 'border-gray-300 dark:border-slate-600 hover:border-amber-400 dark:hover:border-amber-500'
-          }`}
-      >
-        {isChecked && (
-          <svg className="w-3.5 h-3.5 text-white" fill="none" viewBox="0 0 24 24" strokeWidth={3} stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
-          </svg>
-        )}
-      </button>
-
+    <>
       <div
-        className={`flex-1 min-w-0 cursor-pointer transition-opacity duration-200 ${isChecked ? 'opacity-50' : ''}`}
-        onClick={() => !isChecked && setEditing(true)}
+        ref={setNodeRef}
+        style={style}
+        className={`relative flex items-center gap-1 min-h-[52px] rounded-xl transition-[background-color,box-shadow] duration-700 ${
+          fresh ? 'animate-row-in' : ''
+        } ${highlight ? 'bg-soft' : 'bg-bg'} ${
+          isDragging ? 'shadow-[0_10px_28px_rgba(0,0,0,.18)] scale-[1.02] !bg-bg' : ''
+        }`}
       >
-        <span className={`text-sm transition-colors duration-200 ${isChecked ? 'line-through text-gray-400 dark:text-slate-500' : 'text-gray-900 dark:text-slate-100'}`}>
-          {item.name}
-        </span>
-        {item.amount && (
-          <span className="ml-2 text-xs text-gray-400 dark:text-slate-500">{item.amount}</span>
+        <button
+          onClick={handleCheck}
+          aria-label={isChecked ? `Uncheck ${item.name}` : `Check ${item.name}`}
+          aria-pressed={isChecked}
+          className="w-10 h-11 -ml-[9px] flex items-center justify-center flex-none"
+        >
+          <span className="relative w-[22px] h-[22px]">
+            {ticking && (
+              <span
+                aria-hidden
+                className="absolute inset-0 rounded-full animate-burst"
+                style={{ background: hue }}
+              />
+            )}
+            <span
+              aria-hidden
+              className={`absolute inset-0 rounded-full border-2 flex items-center justify-center transition-colors duration-250 ${
+                ticking ? 'animate-pop' : ''
+              }`}
+              style={{ borderColor: hue, background: showChecked ? hue : 'transparent' }}
+            >
+              <CheckIcon
+                className="text-white transition-transform duration-350"
+                style={{
+                  transform: `scale(${showChecked ? 1 : 0})`,
+                  transitionTimingFunction: 'cubic-bezier(.3,1.6,.5,1)',
+                }}
+              />
+            </span>
+          </span>
+        </button>
+
+        {isChecked ? (
+          <div className="flex-1 min-w-0 flex items-center gap-2 min-h-[52px] py-[5px] opacity-[.42] transition-opacity duration-400">
+            {details}
+          </div>
+        ) : (
+          <button
+            onClick={() => setEditing(true)}
+            className="flex-1 min-w-0 flex items-center gap-2 min-h-[52px] py-[5px] text-left"
+          >
+            {details}
+          </button>
         )}
-        {item.description && (
-          <p className="text-xs text-gray-400 dark:text-slate-500 truncate">{item.description}</p>
-        )}
-        {item.recipe_name && (
-          <p className="text-xs text-gray-300 dark:text-slate-600 truncate">for {item.recipe_name}</p>
-        )}
-        {!!item.is_recurring && (
-          <p className="text-xs text-gray-300 dark:text-slate-600 truncate">recurring</p>
+
+        {draggable && (
+          <button
+            {...attributes}
+            {...listeners}
+            aria-label={`Reorder ${item.name}`}
+            className="w-9 h-11 -mr-2.5 flex items-center justify-center flex-none text-box hover:text-mute cursor-grab active:cursor-grabbing touch-none"
+          >
+            <GripIcon />
+          </button>
         )}
       </div>
 
-      <button
-        onClick={handleDelete}
-        aria-label={`Delete ${item.name}`}
-        className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 p-1 text-gray-300 dark:text-slate-600 hover:text-red-400 dark:hover:text-red-400 active:text-red-400 transition-all"
-      >
-        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
-        </svg>
-      </button>
-    </div>
+      {editing && <ItemEditSheet item={item} onClose={() => setEditing(false)} />}
+    </>
   )
 }

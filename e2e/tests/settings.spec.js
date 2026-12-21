@@ -57,7 +57,7 @@ test.describe('Settings: recurring items', () => {
     await page.goto('/settings');
     await nameField(page).fill('Milk');
     await page.getByRole('textbox', { name: 'Quantity' }).fill('2L');
-    await page.getByRole('combobox', { name: 'Category' }).selectOption({ label: 'Dairy & Eggs' });
+    await page.getByRole('radio', { name: 'Dairy & Eggs' }).check();
     await page.getByRole('button', { name: 'Add', exact: true }).first().click();
 
     await expect(row(page, 'Milk')).toContainText('2L');
@@ -70,12 +70,11 @@ test.describe('Settings: recurring items', () => {
 
   test('suggests a category it has learned', async ({ page, api }) => {
     await api.addItem({ name: 'Sourdough', category: 'Bakery' });
-    const bakeryId = await api.categoryId('Bakery');
     await page.goto('/settings');
 
     await nameField(page).fill('Sourdough');
     await page.getByRole('textbox', { name: 'Quantity' }).click(); // blur the name
-    await expect(page.getByRole('combobox', { name: 'Category' })).toHaveValue(String(bakeryId));
+    await expect(page.getByRole('radio', { name: 'Bakery' })).toBeChecked();
   });
 
   test('refuses a duplicate name, ignoring case and plurals', async ({ page, api }) => {
@@ -156,11 +155,11 @@ test.describe('Settings: categories', () => {
 
   test('adds a category', async ({ page, api }) => {
     await page.goto('/settings');
-    await page.getByRole('textbox', { name: 'New category name' }).fill('Baby');
-    await page.getByRole('textbox', { name: 'New category name' }).press('Enter');
+    await page.getByRole('textbox', { name: 'New aisle name' }).fill('Baby');
+    await page.getByRole('textbox', { name: 'New aisle name' }).press('Enter');
 
     await expect(page.getByRole('button', { name: 'Delete Baby' })).toBeVisible();
-    await expect(page.getByRole('textbox', { name: 'New category name' })).toHaveValue('');
+    await expect(page.getByRole('textbox', { name: 'New aisle name' })).toHaveValue('');
     expect((await api.categories()).map((c) => c.name)).toContain('Baby');
   });
 
@@ -169,7 +168,7 @@ test.describe('Settings: categories', () => {
     await page.goto('/settings');
 
     await categoryRow(page, 'Beverages').getByText('Beverages', { exact: true }).click();
-    const input = page.getByRole('textbox', { name: 'Category name', exact: true });
+    const input = page.getByRole('textbox', { name: 'Aisle name', exact: true });
     await input.fill('Drinks');
     await input.press('Enter');
     await expect(page.getByRole('button', { name: 'Delete Drinks' })).toBeVisible();
@@ -183,14 +182,14 @@ test.describe('Settings: categories', () => {
   test('Escape cancels a rename', async ({ page, api }) => {
     await page.goto('/settings');
     await categoryRow(page, 'Snacks').getByText('Snacks', { exact: true }).click();
-    await page.getByRole('textbox', { name: 'Category name', exact: true }).fill('Treats');
-    await page.getByRole('textbox', { name: 'Category name', exact: true }).press('Escape');
+    await page.getByRole('textbox', { name: 'Aisle name', exact: true }).fill('Treats');
+    await page.getByRole('textbox', { name: 'Aisle name', exact: true }).press('Escape');
 
     await expect(categoryRow(page, 'Snacks').getByText('Snacks', { exact: true })).toBeVisible();
     expect((await api.categories()).map((c) => c.name)).toContain('Snacks');
   });
 
-  test('deleting a category moves its items to Uncategorized', async ({ page, api }) => {
+  test('deleting an aisle moves its items to idk', async ({ page, api }) => {
     await api.addItem({ name: 'Bin bags', category: 'Household Items' });
     await page.goto('/settings');
 
@@ -204,7 +203,7 @@ test.describe('Settings: categories', () => {
 
     await nav(page, 'List').click();
     await expect(
-      categoryGroup(page, 'Uncategorized').getByRole('button', { name: 'Check Bin bags' })
+      categoryGroup(page, 'idk').getByRole('button', { name: 'Check Bin bags' })
     ).toBeVisible();
   });
 

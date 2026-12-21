@@ -50,12 +50,12 @@ test.describe('Grocery list', () => {
     expect(milk).toMatchObject({ name: 'Milk', amount: '2L' });
   });
 
-  test('new items without a known category go under Uncategorized', async ({ page }) => {
+  test('new items without a known aisle go under idk', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('textbox', { name: 'Item name' }).fill('Mystery thing');
     await page.getByRole('textbox', { name: 'Item name' }).press('Enter');
     await expect(
-      categoryGroup(page, 'Uncategorized').getByRole('button', { name: 'Check Mystery thing' })
+      categoryGroup(page, 'idk').getByRole('button', { name: 'Check Mystery thing' })
     ).toBeVisible();
   });
 
@@ -94,12 +94,12 @@ test.describe('Grocery list', () => {
     await page.getByRole('button', { name: 'Check Eggs' }).click();
     const uncheck = page.getByRole('button', { name: 'Uncheck Eggs' });
     await expect(uncheck).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByRole('button', { name: 'Clear 1 checked' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Clear 1 ticked' })).toBeVisible();
     await expect.poll(async () => (await api.items())[0].checked).toBeTruthy();
 
     await uncheck.click();
     await expect(page.getByRole('button', { name: 'Check Eggs' })).toHaveAttribute('aria-pressed', 'false');
-    await expect(page.getByRole('button', { name: /Clear \d+ checked/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Clear \d+ ticked/ })).toHaveCount(0);
     await expect.poll(async () => (await api.items())[0].checked).toBeFalsy();
   });
 
@@ -124,7 +124,7 @@ test.describe('Grocery list', () => {
     await page.getByText('Chese', { exact: true }).click();
     await page.getByRole('textbox', { name: 'Item name' }).last().fill('Cheese');
     await page.getByRole('textbox', { name: 'Quantity' }).fill('500g');
-    await page.getByRole('combobox', { name: 'Category' }).selectOption({ label: 'Dairy & Eggs' });
+    await page.getByRole('radio', { name: 'Dairy & Eggs' }).check();
     await page.getByRole('button', { name: 'Save' }).click();
 
     const dairy = categoryGroup(page, 'Dairy & Eggs');
@@ -152,12 +152,16 @@ test.describe('Grocery list', () => {
     await api.addItem({ name: 'Chips', category: 'Snacks' });
     await page.goto('/');
 
+    // Delete lives in the item's edit sheet.
+    await page.getByText('Chips', { exact: true }).click();
     dismissNextDialog(page);
-    await page.getByRole('button', { name: 'Delete Chips' }).click();
+    await page.getByRole('button', { name: 'Delete item' }).click();
+    await page.getByRole('button', { name: 'Cancel' }).click();
     await expect(page.getByRole('button', { name: 'Check Chips' })).toBeVisible();
 
+    await page.getByText('Chips', { exact: true }).click();
     acceptNextDialog(page);
-    await page.getByRole('button', { name: 'Delete Chips' }).click();
+    await page.getByRole('button', { name: 'Delete item' }).click();
     await expect(page.getByRole('button', { name: 'Check Chips' })).toHaveCount(0);
     await expect.poll(async () => (await api.items()).length).toBe(0);
   });
@@ -171,11 +175,11 @@ test.describe('Grocery list', () => {
     await page.goto('/');
 
     dismissNextDialog(page);
-    await page.getByRole('button', { name: 'Clear 2 checked' }).click();
+    await page.getByRole('button', { name: 'Clear 2 ticked' }).click();
     await expect(page.getByRole('button', { name: 'Uncheck Apples' })).toBeVisible();
 
     acceptNextDialog(page);
-    await page.getByRole('button', { name: 'Clear 2 checked' }).click();
+    await page.getByRole('button', { name: 'Clear 2 ticked' }).click();
     await expect(page.getByRole('button', { name: 'Uncheck Apples' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Uncheck Pears' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Check Plums' })).toBeVisible();

@@ -23,7 +23,7 @@ router.post('/', handler('creating category', (req, res) => {
   const { name, changeId } = req.body;
 
   if (!name || name.trim().length === 0) {
-    throw badRequest('Category name is required');
+    throw badRequest('Aisle name is required');
   }
 
   const db = getDatabase();
@@ -77,14 +77,14 @@ router.put('/:id', handler('updating category', (req, res) => {
   const { name, changeId } = req.body;
 
   if (!name || name.trim().length === 0) {
-    throw badRequest('Category name is required');
+    throw badRequest('Aisle name is required');
   }
 
   const db = getDatabase();
   const result = db.prepare('UPDATE categories SET name = ? WHERE id = ?').run(name.trim(), id);
 
   if (result.changes === 0) {
-    throw notFound('Category not found');
+    throw notFound('Aisle not found');
   }
 
   const updatedCategory = db.prepare('SELECT * FROM categories WHERE id = ?').get(id);
@@ -110,7 +110,7 @@ router.delete('/:id', handler('deleting category', (req, res) => {
   })();
 
   if (result.changes === 0) {
-    throw notFound('Category not found');
+    throw notFound('Aisle not found');
   }
 
   eventEmitter.emitChange('category-deleted', { id: parseInt(id, 10) }, changeId);

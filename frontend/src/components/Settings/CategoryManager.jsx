@@ -16,9 +16,10 @@ import {
 } from '@dnd-kit/sortable'
 import useStore from '../../store/useStore'
 import CategoryRow from './CategoryRow'
+import { Spinner } from '../LoadingSpinner'
 
 export default function CategoryManager() {
-  const { categories, createCategory, reorderCategories } = useStore()
+  const { categories, items, createCategory, reorderCategories } = useStore()
   const [newName, setNewName] = useState('')
   const [adding, setAdding] = useState(false)
 
@@ -53,23 +54,28 @@ export default function CategoryManager() {
   }
 
   return (
-    <div className="space-y-3">
+    <div>
       <form onSubmit={handleAdd} className="flex gap-2">
         <input
           type="text"
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
-          placeholder="New category name..."
-          aria-label="New category name"
-          className="flex-1 px-4 py-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 text-base focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-transparent"
+          placeholder="New aisle"
+          aria-label="New aisle name"
+          autoComplete="off"
+          className="flex-1 min-w-0 h-11 px-3.5 rounded-xl bg-soft outline-none text-base focus:shadow-[inset_0_0_0_1.5px_var(--ink)]"
         />
         <button
           type="submit"
           disabled={!newName.trim() || adding}
-          className="relative px-4 py-2.5 rounded-xl bg-amber-500 dark:bg-amber-600 text-white text-sm font-semibold hover:bg-amber-600 dark:hover:bg-amber-700 disabled:opacity-40 transition-colors"
+          className="relative h-11 px-4 rounded-xl bg-ink text-bg text-sm font-semibold disabled:opacity-40"
         >
-          <span className={`inline-flex items-center justify-center ${adding ? 'invisible' : ''}`}>Add</span>
-          {adding && <span className="absolute inset-0 flex items-center justify-center"><span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /></span>}
+          <span className={adding ? 'invisible' : ''}>Add</span>
+          {adding && (
+            <span className="absolute inset-0 flex items-center justify-center">
+              <Spinner size={14} />
+            </span>
+          )}
         </button>
       </form>
 
@@ -82,9 +88,13 @@ export default function CategoryManager() {
           items={categories.map((c) => c.id)}
           strategy={verticalListSortingStrategy}
         >
-          <div className="space-y-1">
+          <div className="mt-1.5">
             {categories.map((category) => (
-              <CategoryRow key={category.id} category={category} />
+              <CategoryRow
+                key={category.id}
+                category={category}
+                count={items.filter((i) => i.category_id === category.id).length}
+              />
             ))}
           </div>
         </SortableContext>
