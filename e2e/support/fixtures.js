@@ -142,3 +142,8 @@ export async function dragOnto(page, handle, target) {
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2 + 4, { steps: 15 });
   await page.mouse.up();
 }
+
+/** The connection status at the top of the list ("Offline, ..." or "Syncing"). */
+export function syncStatus(page) {
+  return page.getByText(/^(Offline(, \d+ changes? waiting)?|Syncing)$/);
+}

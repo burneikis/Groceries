@@ -39,7 +39,8 @@ export default function App() {
 
   return (
     <div className="flex flex-col min-h-[100dvh]">
-      <OfflineIndicator />
+      {/* The list shows the same news in its header. */}
+      {pathname !== '/' && <OfflineIndicator />}
       <ErrorToast />
       <main className={`flex-1 ${inWizard ? 'pb-10' : 'main-content-pb'}`}>
         <div key={pathname} className={isPushed(pathname) ? 'animate-push-in' : 'animate-screen-in'}>

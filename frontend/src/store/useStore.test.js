@@ -1057,3 +1057,40 @@ describe('shopping on a patchy connection', () => {
     expect(state().items).toEqual([expect.objectContaining({ id: 31, category_id: 30 })]);
   });
 });
+
+describe('sync status for the list header', () => {
+  it('marks changes as stuck when a send fails, and clears that once they go', async () => {
+    useStore.setState({ items: [{ id: 1, name: 'Milk', checked: 0 }] });
+    itemsApi.toggleCheck.mockRejectedValueOnce(offline());
+    await state().toggleItemCheck(1, true);
+    expect(state().syncBlocked).toBe(true);
+
+    itemsApi.toggleCheck.mockResolvedValue({});
+    for (const api of [itemsApi, categoriesApi, recipesApi, recurringApi]) api.getAll.mockResolvedValue([]);
+    await state().resync();
+
+    expect(state().syncBlocked).toBe(false);
+    expect(state().pendingSyncs).toBe(0);
+  });
+
+  it('shows Syncing while catching up, for at least a moment', async () => {
+    for (const api of [itemsApi, categoriesApi, recipesApi, recurringApi]) api.getAll.mockResolvedValue([]);
+    const catchingUp = state().resync();
+    expect(state().syncing).toBe(true);
+
+    await catchingUp;
+    expect(state().syncing).toBe(true); // still up, so it does not flicker
+
+    await vi.waitFor(() => expect(state().syncing).toBe(false), { timeout: 2000 });
+  });
+
+  it('gives the next try a chance when the phone comes back online', () => {
+    const cleanup = state().initOfflineSupport();
+    useStore.setState({ syncBlocked: true });
+
+    window.dispatchEvent(new Event('online'));
+
+    expect(state().syncBlocked).toBe(false);
+    cleanup();
+  });
+});

@@ -1,4 +1,4 @@
-import { test, expect, nav } from '../support/fixtures.js';
+import { expect, nav, syncStatus, test } from '../support/fixtures.js';
 
 test.describe('Navigation', () => {
   test('moves between List, Recipes and Settings', async ({ page }) => {
@@ -65,7 +65,7 @@ test.describe('Offline', () => {
     await expect(page.getByRole('button', { name: 'Check Butter' })).toBeVisible();
 
     await context.setOffline(true);
-    await expect(page.getByText('You are offline')).toBeVisible();
+    await expect(page.getByText('Offline', { exact: true })).toBeVisible();
 
     await page.getByRole('textbox', { name: 'Item name' }).fill('Jam');
     await page.getByRole('textbox', { name: 'Item name' }).press('Enter');
@@ -77,18 +77,53 @@ test.describe('Offline', () => {
     expect((await api.items()).map((i) => i.name)).toEqual(['Butter']);
 
     await context.setOffline(false);
-    await expect(page.getByText('You are offline')).toHaveCount(0);
     await expect
       .poll(async () => (await api.items()).map((i) => [i.name, Boolean(i.checked)]).sort())
       .toEqual([
         ['Butter', true],
         ['Jam', false],
       ]);
-    await expect(page.getByText(/Syncing \d+ pending change/)).toHaveCount(0);
+    await expect(syncStatus(page)).toHaveCount(0);
 
     await page.reload();
     await expect(page.getByRole('button', { name: 'Check Jam' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Uncheck Butter' })).toBeVisible();
+  });
+});
+
+test.describe('Sync status', () => {
+  test('shows the connection at the top of the list only when it matters', async ({ page, context }) => {
+    await page.goto('/');
+    await expect(page.getByText('Your list is empty')).toBeVisible();
+
+    // In sync: no status, and no date either.
+    await expect(syncStatus(page)).toHaveCount(0);
+    const today = await page.evaluate(() =>
+      new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
+    );
+    await expect(page.getByText(today)).toHaveCount(0);
+
+    await context.setOffline(true);
+    await expect(page.getByText('Offline', { exact: true })).toBeVisible();
+
+    await page.getByRole('textbox', { name: 'Item name' }).fill('Jam');
+    await page.getByRole('textbox', { name: 'Item name' }).press('Enter');
+    await page.getByRole('textbox', { name: 'Item name' }).fill('Tea');
+    await page.getByRole('textbox', { name: 'Item name' }).press('Enter');
+    await expect(page.getByText('Offline, 2 changes waiting')).toBeVisible();
+    // The list says it in its header, so the floating notice stays away here.
+    await expect(page.getByText('You are offline')).toHaveCount(0);
+
+    await context.setOffline(false);
+    await expect(page.getByText('Syncing', { exact: true })).toBeVisible();
+    await expect(syncStatus(page)).toHaveCount(0);
+  });
+
+  test('keeps the floating notice on the other screens', async ({ page, context }) => {
+    await page.goto('/recipes');
+    await context.setOffline(true);
+    await expect(page.getByText('You are offline')).toBeVisible();
+    await context.setOffline(false);
   });
 });
 
