@@ -30,6 +30,9 @@ import { positionForToggle, sortItems } from '../utils/sortItems';
  */
 const isOfflineError = (error) => error instanceof NetworkError;
 
+/** Shortest time "Syncing" stays in the list header. */
+export const MIN_SYNCING_MS = 700;
+
 /** How long a changeId is remembered so its SSE echo can be ignored. */
 const ECHO_WINDOW_MS = 30000;
 
@@ -56,6 +59,24 @@ const useStore = create((set, get) => {
   let localChanges = 0;
   /** The resync in progress, so overlapping triggers share it. */
   let resyncing = null;
+
+  /**
+   * "Syncing" in the list header. It stays up for at least MIN_SYNCING_MS,
+   * so a quick sync reads as a word rather than a flicker.
+   */
+  let syncingSince = 0;
+  let syncingTimer = null;
+  const startSyncing = () => {
+    clearTimeout(syncingTimer);
+    if (!get().syncing) syncingSince = Date.now();
+    set({ syncing: true });
+  };
+  const stopSyncing = () => {
+    clearTimeout(syncingTimer);
+    const wait = MIN_SYNCING_MS - (Date.now() - syncingSince);
+    if (wait <= 0) set({ syncing: false });
+    else syncingTimer = setTimeout(() => set({ syncing: false }), wait);
+  };
 
   /**
    * Runs a mutation with a consistent offline story.
@@ -93,6 +114,7 @@ const useStore = create((set, get) => {
     }
 
     const keepLocally = async (retryLater) => {
+      if (retryLater) set({ syncBlocked: true }); // this send just failed
       const result = await offline?.();
       if (retryLater) syncLoop?.retryLater();
       else syncLoop?.nudge();
@@ -248,14 +270,24 @@ const useStore = create((set, get) => {
    * so changes made on other phones meanwhile show up.
    */
   const flush = async () => {
-    const result = await processQueue({
-      trackOwnChange: get().trackOwnChange,
-      onCreated: replaceCreated,
-    });
-    if (result.dropped?.length > 0) set({ error: describeDropped(result.dropped) });
-    if (result.synced > 0 && result.remaining === 0) await fetchAll();
-    await get().refreshPendingSyncs();
-    return result;
+    // Only say "Syncing" when there is something to send; the loop also
+    // runs with an empty queue whenever the app comes to the front.
+    const showing = (await db.countSyncQueue()) > 0;
+    if (showing) startSyncing();
+    try {
+      const result = await processQueue({
+        trackOwnChange: get().trackOwnChange,
+        onCreated: replaceCreated,
+      });
+      if (result.dropped?.length > 0) set({ error: describeDropped(result.dropped) });
+      // Changes still waiting after a try means they could not get through.
+      set({ syncBlocked: result.remaining > 0 });
+      if (result.synced > 0 && result.remaining === 0) await fetchAll();
+      await get().refreshPendingSyncs();
+      return result;
+    } finally {
+      if (showing && !resyncing) stopSyncing();
+    }
   };
 
   return {
@@ -268,6 +300,10 @@ const useStore = create((set, get) => {
     error: null,
     isOnline: navigator.onLine,
     pendingSyncs: 0,
+    /** Sending queued changes, or catching up after a reconnect. */
+    syncing: false,
+    /** The last try to send queued changes did not get through. */
+    syncBlocked: false,
     mealPlan: { suggestions: [], pool: [], loading: false, error: null },
     theme: 'system', // 'light' | 'dark' | 'system'
     resolvedTheme: 'light',
@@ -282,7 +318,10 @@ const useStore = create((set, get) => {
     // --- Offline support ---------------------------------------------------
 
     initOfflineSupport: () => {
-      const updateOnlineStatus = () => set({ isOnline: navigator.onLine });
+      const updateOnlineStatus = (event) => {
+        // Back online: the next try decides whether changes get through.
+        set({ isOnline: navigator.onLine, ...(event?.type === 'online' ? { syncBlocked: false } : {}) });
+      };
       window.addEventListener('online', updateOnlineStatus);
       window.addEventListener('offline', updateOnlineStatus);
 
@@ -313,6 +352,7 @@ const useStore = create((set, get) => {
      */
     resync: () => {
       if (resyncing) return resyncing;
+      startSyncing();
       resyncing = (async () => {
         try {
           const { remaining } = await flush();
@@ -321,6 +361,7 @@ const useStore = create((set, get) => {
           console.error('[Sync] Catching up failed:', error);
         } finally {
           resyncing = null;
+          stopSyncing();
         }
       })();
       return resyncing;

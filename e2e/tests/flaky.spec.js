@@ -1,4 +1,4 @@
-import { categoryGroup, expect, test } from '../support/fixtures.js';
+import { categoryGroup, expect, syncStatus, test } from '../support/fixtures.js';
 
 /**
  * Shopping with the signal dropping in and out.
@@ -72,7 +72,7 @@ test.describe('Patchy signal', () => {
     await expect(page.getByRole('button', { name: 'Check Jam' })).toBeVisible();
     await expect.poll(() => serverNames(api), { timeout: 15_000 }).toEqual(['Jam']);
     // Give the retry time to land, then check it did not add a second Jam.
-    await expect(page.getByText(/pending change|will sync/)).toHaveCount(0, { timeout: 15_000 });
+    await expect(syncStatus(page)).toHaveCount(0, { timeout: 15_000 });
     expect(await serverNames(api)).toEqual(['Jam']);
     await expect(page.getByRole('button', { name: 'Check Jam' })).toHaveCount(1);
   });
@@ -168,12 +168,12 @@ test.describe('Patchy signal', () => {
     await expect(page.getByText('Your list is empty')).toBeVisible();
 
     await context.setOffline(true);
-    await expect(page.getByText('You are offline')).toBeVisible();
+    await expect(page.getByText('Offline', { exact: true })).toBeVisible();
 
     await addItem(page, 'Milk');
     await addItem(page, 'Eggs');
     await page.getByRole('button', { name: 'Check Milk' }).click();
-    await expect(page.getByText(/3 changes will sync/)).toBeVisible();
+    await expect(page.getByText('Offline, 3 changes waiting')).toBeVisible();
 
     await context.setOffline(false);
 
@@ -183,7 +183,7 @@ test.describe('Patchy signal', () => {
         ['Eggs', false],
         ['Milk', true],
       ]);
-    await expect(page.getByText(/pending change|will sync/)).toHaveCount(0);
+    await expect(syncStatus(page)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Uncheck Milk' })).toHaveCount(1);
     await expect(page.getByRole('button', { name: 'Check Eggs' })).toHaveCount(1);
   });
@@ -199,7 +199,7 @@ test.describe('Patchy signal', () => {
       // The second phone loses signal; its live stream dies quietly.
       await other.page.evaluate(() => window.__killStreams());
       await other.context.setOffline(true);
-      await expect(other.page.getByText('You are offline')).toBeVisible();
+      await expect(other.page.getByText('Offline', { exact: true })).toBeVisible();
 
       await addItem(page, 'Eggs');
       await page.getByRole('button', { name: 'Check Butter' }).click();

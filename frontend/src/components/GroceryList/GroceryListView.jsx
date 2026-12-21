@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import useStore from '../../store/useStore'
 import useScrolledPast from '../../hooks/useScrolledPast'
@@ -8,15 +8,12 @@ import AisleBar from './AisleBar'
 import CategorySection from './CategorySection'
 import ClearCheckedButton from './ClearCheckedButton'
 import { markSeen } from './freshItems'
+import SyncStatus from './SyncStatus'
 
 const SKELETON_WIDTHS = ['58%', '42%', '66%', '36%', '52%']
 
-const todayLabel = () =>
-  new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
-
 export default function GroceryListView() {
   const { items, categories, loading, fetchItems, fetchCategories } = useStore()
-  const [dateLabel] = useState(todayLabel)
   const scrolled = useScrolledPast(96)
 
   useEffect(() => {
@@ -65,8 +62,8 @@ export default function GroceryListView() {
   return (
     <div className="max-w-lg mx-auto">
       <header className="px-5 pt-[calc(env(safe-area-inset-top,0px)+22px)]">
-        <p className="text-[13px] font-medium text-mute">{dateLabel}</p>
-        <p className="mt-2.5 font-display text-[32px] leading-[1.1] font-medium tracking-[-0.03em]">
+        <SyncStatus />
+        <p className="font-display text-[32px] leading-[1.1] font-medium tracking-[-0.03em]">
           {left} {left === 1 ? 'thing' : 'things'} to get,{' '}
           <span className="text-mute">{checkedCount} in the trolley.</span>
         </p>
