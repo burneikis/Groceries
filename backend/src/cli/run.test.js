@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { captureEvents, createTestApp, destroyTestApp, silenceConsole } from '../test/helpers.js';
-import { resolveOne, run } from './run.js';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { parseIngredient, resolveOne, run } from './run.js';
 
 let server;
 let url;
@@ -20,14 +23,31 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
+let dir;
+
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'groceries-cli-'));
+});
+
+afterEach(async () => {
+  await rm(dir, { recursive: true, force: true });
+});
+
 /** Run the CLI against the test server and collect its output. */
 async function cli(...argv) {
+  return cliWith({}, ...argv);
+}
+
+async function cliWith(io, ...argv) {
   const stdout = [];
   const stderr = [];
   const code = await run(argv, {
     out: (text) => stdout.push(text),
     err: (text) => stderr.push(text),
     env: { GROCERIES_URL: url },
+    tmpDir: dir,
+    stdinIsTTY: true,
+    ...io,
   });
   return { code, out: stdout.join('\n'), err: stderr.join('\n') };
 }
@@ -216,6 +236,163 @@ describe('recurring items', () => {
     const { code, err } = await cli('recurring', 'add', 'breads');
     expect(code).toBe(1);
     expect(err).toContain('already a recurring item');
+  });
+});
+
+describe('editing', () => {
+  it('edits an item amount and moves it to another aisle', async () => {
+    await cli('add', 'Yoghurt');
+    const updated = await json('edit', 'yoghurt', '--amount', '500g', '--aisle', 'dairy');
+    expect(updated).toMatchObject({ amount: '500g', category_name: 'Dairy & Eggs' });
+  });
+
+  it('edits a recipe: rename, change an amount, add with a category, remove', async () => {
+    await cli('recipe', 'new', 'Pancakes', '-i', 'flour=2 cups@pantry', '-i', 'eggs=2', '-i', 'sugar');
+    const recipe = await json(
+      'recipe', 'edit', 'pancakes', '--name', 'Fluffy pancakes',
+      '-i', 'Flour=3 cups', '-i', 'milk=300ml@dairy', '--remove-ingredient', 'sugar'
+    );
+
+    expect(recipe.name).toBe('Fluffy pancakes');
+    expect(recipe.ingredients.map((i) => [i.name, i.amount, i.category_name])).toEqual([
+      ['Flour', '3 cups', 'Pantry'],
+      ['eggs', '2', null],
+      ['milk', '300ml', 'Dairy & Eggs'],
+    ]);
+  });
+
+  it('keeps the regular flag when editing a recipe', async () => {
+    await cli('recipe', 'new', 'Tacos', '--regular');
+    const recipe = await json('recipe', 'edit', 'tacos', '-i', 'limes=2');
+    expect(recipe.is_regular).toBe(1);
+  });
+
+  it('reports a missing ingredient to remove', async () => {
+    await cli('recipe', 'new', 'Toast', '-i', 'bread');
+    const { code, err } = await cli('recipe', 'edit', 'toast', '--remove-ingredient', 'jam');
+    expect(code).toBe(2);
+    expect(err).toContain('Toast has no ingredient "jam"');
+  });
+
+  it('deletes a recipe', async () => {
+    await cli('recipe', 'new', 'Soup');
+    expect((await cli('recipe', 'delete', 'soup')).out).toBe('Deleted recipe Soup');
+    expect((await cli('recipes')).out).toBe('No recipes yet.');
+  });
+
+  it('edits a recurring item', async () => {
+    await cli('recurring', 'add', 'Milk');
+    const updated = await json('recurring', 'edit', 'milk', '--amount', '2L', '--category', 'dairy');
+    expect(updated).toMatchObject({ name: 'Milk', amount: '2L', category_name: 'Dairy & Eggs' });
+  });
+
+  it('adds, renames, moves and removes categories (aisles)', async () => {
+    await cli('categories', 'add', 'Spices');
+    await cli('aisles', 'rename', 'spices', 'Herbs & Spices');
+    const moved = await json('categories', 'move', 'herbs', '1');
+    expect(moved[0].name).toBe('Herbs & Spices');
+    expect(moved.map((c) => c.sort_order)).toEqual(moved.map((_, i) => i + 1));
+
+    expect((await cli('categories', 'remove', 'herbs')).out).toContain('Removed category Herbs & Spices');
+    expect((await json('categories')).some((c) => c.name === 'Herbs & Spices')).toBe(false);
+  });
+
+  it('rejects a position outside the list', async () => {
+    const { code, err } = await cli('categories', 'move', 'bakery', '99');
+    expect(code).toBe(2);
+    expect(err).toContain('from 1 to 10');
+  });
+});
+
+describe('backup and restore', () => {
+  it('exports to stdout and to a file', async () => {
+    await cli('add', 'Milk');
+    const backup = JSON.parse((await cli('export')).out);
+    expect(backup.format).toBe('groceries-backup');
+    expect(backup.tables.items.map((i) => i.name)).toEqual(['Milk']);
+
+    const file = join(dir, 'state.json');
+    const { out } = await cli('export', file);
+    expect(out).toBe(`Saved a backup of 1 list item, 10 categories, 0 recipes, 0 recurring items to ${file}`);
+    expect(JSON.parse(await readFile(file, 'utf8')).tables.items).toHaveLength(1);
+  });
+
+  it('puts everything back from a file, and saves what it replaced', async () => {
+    await cli('add', 'Milk', 'Bread');
+    await cli('tick', 'bread');
+    const file = join(dir, 'before.json');
+    await cli('export', file);
+
+    await cli('remove', 'milk');
+    await cli('add', 'Cheese');
+
+    const { code, out, err } = await cli('import', file);
+    expect(code).toBe(0);
+    expect(out).toBe('Restored 2 list items, 10 categories, 0 recipes, 0 recurring items');
+    expect(err).toMatch(/Saved the previous state to .*groceries-before-import-.*\.json/);
+
+    expect((await json('list', '--all')).map((i) => [i.name, i.checked])).toEqual([['Milk', 0], ['Bread', 1]]);
+
+    // The automatic copy undoes the import.
+    const [safety] = (await readdir(dir)).filter((f) => f.startsWith('groceries-before-import-'));
+    await cli('import', join(dir, safety));
+    expect((await json('list')).map((i) => i.name)).toEqual(['Cheese']);
+  });
+
+  it('reads a backup piped in on stdin', async () => {
+    await cli('add', 'Apples');
+    const backup = (await cli('export')).out;
+    await cli('remove', 'apples');
+
+    const { code } = await cliWith({ stdinIsTTY: false, readStdin: async () => backup }, 'import');
+    expect(code).toBe(0);
+    expect((await json('list')).map((i) => i.name)).toEqual(['Apples']);
+  });
+
+  it('asks for a file when nothing is piped in', async () => {
+    const { code, err } = await cli('import');
+    expect(code).toBe(2);
+    expect(err).toContain('groceries import < backup.json');
+  });
+
+  it('checks a backup without changing anything on --dry-run', async () => {
+    await cli('add', 'Apples');
+    const file = join(dir, 'b.json');
+    await cli('export', file);
+    await cli('add', 'Pears');
+
+    const { out } = await cli('import', file, '--dry-run');
+    expect(out).toBe('The backup is valid and would restore 1 list item, 10 categories, 0 recipes, 0 recurring items. Nothing was changed.');
+    expect(await json('list')).toHaveLength(2);
+  });
+
+  it('refuses empty or broken input before touching anything', async () => {
+    await cli('add', 'Apples');
+    const empty = join(dir, 'empty.json');
+    await writeFile(empty, '');
+    expect((await cli('import', empty)).err).toContain('The backup is empty');
+
+    const broken = join(dir, 'broken.json');
+    await writeFile(broken, '{"format":');
+    expect((await cli('import', broken)).err).toContain('not valid JSON');
+
+    const wrong = join(dir, 'wrong.json');
+    await writeFile(wrong, '{"items":[]}');
+    const result = await cli('import', wrong);
+    expect(result.code).toBe(1);
+    expect(result.err).toContain('Not a Groceries backup');
+    expect(await json('list')).toHaveLength(1);
+  });
+});
+
+describe('parseIngredient', () => {
+  const categories = [{ id: 4, name: 'Pantry' }, { id: 8, name: 'Dairy & Eggs' }];
+
+  it('reads every form', () => {
+    expect(parseIngredient('flour', categories)).toEqual({ name: 'flour', amount: null, category_id: null });
+    expect(parseIngredient('flour=2 cups', categories)).toMatchObject({ amount: '2 cups', category_id: null });
+    expect(parseIngredient('flour@pantry', categories)).toMatchObject({ amount: null, category_id: 4 });
+    expect(parseIngredient(' milk = 1L @ dairy ', categories)).toEqual({ name: 'milk', amount: '1L', category_id: 8 });
   });
 });
 

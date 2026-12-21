@@ -9,6 +9,7 @@ import recipesRouter from './routes/recipes.js';
 import mealplanRouter from './routes/mealplan.js';
 import recurringRouter from './routes/recurring.js';
 import eventsRouter from './routes/events.js';
+import stateRouter from './routes/state.js';
 import testingRouter from './routes/testing.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -28,7 +29,8 @@ export function createApp({ logRequests = true, publicPath } = {}) {
   const app = express();
 
   app.use(cors());
-  app.use(express.json());
+  // Whole-state backups (PUT /api/state) are bigger than ordinary requests.
+  app.use(express.json({ limit: '10mb' }));
 
   if (logRequests) {
     app.use((req, res, next) => {
@@ -47,6 +49,7 @@ export function createApp({ logRequests = true, publicPath } = {}) {
   app.use('/api/mealplan', mealplanRouter);
   app.use('/api/recurring', recurringRouter);
   app.use('/api/events', eventsRouter);
+  app.use('/api/state', stateRouter);
 
   // Test-only: lets the end-to-end suite reset the database between tests.
   if (process.env.E2E_RESET === 'true') {

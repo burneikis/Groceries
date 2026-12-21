@@ -111,7 +111,28 @@ export GROCERIES_URL=http://groceries.lan:3000
 groceries tick milk
 groceries dinners plan pancakes tacos --skip eggs --recurring milk
 groceries recipe to-list pancakes --json
+groceries recipe edit pancakes -i "flour=3 cups" -i "milk=300ml@dairy" --remove-ingredient sugar
+groceries categories move bakery 1
 ```
+
+### Backup and restore
+
+`groceries export` writes everything (list, categories, recipes, recurring items,
+dinner history and learned categories) as one JSON file, and `groceries import`
+puts it back. An agent can save the state before making changes and undo them:
+
+```bash
+groceries export before.json          # or: groceries export > before.json
+# ... changes ...
+groceries import before.json          # or: cat before.json | groceries import
+groceries import before.json --dry-run  # only check the file
+```
+
+The restore runs on the server in one transaction (a bad file changes nothing)
+and open apps update straight away. Before replacing anything, `import` saves the
+current state to a temp file and prints its path, so an import can be undone too.
+The same backup is available over HTTP: `GET /api/state` and `PUT /api/state`
+(add `?dry_run=true` to only check it).
 
 Items, recipes and categories can be named (case and plurals don't matter) or
 given by id. Adding an item that is already on the list is skipped, so an agent
@@ -177,6 +198,10 @@ Groceries/
 ### Meal plan
 - `GET /api/mealplan/suggestions?count=4` - Suggested dinners plus the full pool of regulars
 - `POST /api/mealplan/confirm` - Add the chosen dinners' ingredients (and any `recurringItemIds`) to the list and record the plan
+
+### Backup
+- `GET /api/state` - The whole database as one JSON backup
+- `PUT /api/state` - Replace everything with a backup in one transaction (`?dry_run=true` only checks it)
 
 ### Recurring items
 - `GET /api/recurring` - All recurring items, in category order then by name
