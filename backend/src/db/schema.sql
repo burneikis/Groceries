@@ -79,3 +79,15 @@ CREATE TABLE IF NOT EXISTS item_category_mappings (
 
 -- Indexes live in indexes.sql: they are applied after migrations, because
 -- some of them cover columns that migrations add to older databases.
+
+-- Responses to recent writes, keyed by the client's changeId. A phone on a
+-- patchy connection retries a write when it never saw the answer; this lets
+-- the server hand back the first answer instead of doing the write twice.
+CREATE TABLE IF NOT EXISTS processed_changes (
+  change_id TEXT PRIMARY KEY,
+  method TEXT NOT NULL,
+  path TEXT NOT NULL,
+  status INTEGER NOT NULL,
+  body TEXT,
+  created_at INTEGER NOT NULL
+);

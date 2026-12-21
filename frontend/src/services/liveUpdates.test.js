@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import LiveUpdatesService from './liveUpdates';
+import LiveUpdatesService, { STALE_AFTER_MS } from './liveUpdates';
 
 /** Records every EventSource created so tests can drive them. */
 let instances;
@@ -30,18 +30,39 @@ class MockEventSource {
   emitError() {
     this.onerror?.(new Event('error'));
   }
+
+  addEventListener(type, listener) {
+    (this.listeners ??= {})[type] = listener;
+  }
+
+  emitPing() {
+    this.listeners?.ping?.({ data: String(Date.now()) });
+  }
 }
 
 const latest = () => instances[instances.length - 1];
+
+/** Every service a test connects, so none keeps listening after it. */
+const services = new Set();
+const realConnect = LiveUpdatesService.prototype.connect;
 
 beforeEach(() => {
   instances = [];
   global.EventSource = MockEventSource;
   vi.useFakeTimers();
   vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  // Take the jitter out of the reconnect delays.
+  vi.spyOn(Math, 'random').mockReturnValue(0.5);
+  vi.spyOn(LiveUpdatesService.prototype, 'connect').mockImplementation(function (...args) {
+    services.add(this);
+    return realConnect.apply(this, args);
+  });
 });
 
 afterEach(() => {
+  services.forEach((service) => service.disconnect());
+  services.clear();
   vi.useRealTimers();
   vi.restoreAllMocks();
   delete global.EventSource;
@@ -148,7 +169,7 @@ describe('reconnection', () => {
     latest().emitError();
     latest().emitError();
 
-    vi.advanceTimersByTime(60000);
+    vi.advanceTimersByTime(30000);
 
     expect(instances).toHaveLength(2); // exactly one replacement stream
   });
@@ -179,6 +200,87 @@ describe('reconnection', () => {
     latest().emitMessage({ type: 'item-created' });
 
     expect(onEvent).toHaveBeenCalledWith({ type: 'item-created' });
+  });
+});
+
+describe('a stream that dies quietly', () => {
+  it('reconnects when the server\'s pings stop arriving', () => {
+    const onConnectionChange = vi.fn();
+    const service = new LiveUpdatesService();
+    service.connect('/api/events', vi.fn(), onConnectionChange);
+    latest().emitOpen();
+
+    vi.advanceTimersByTime(STALE_AFTER_MS + 10000);
+
+    expect(instances).toHaveLength(2);
+    expect(instances[0].closed).toBe(true);
+    expect(onConnectionChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it('stays connected while pings keep coming', () => {
+    const service = new LiveUpdatesService();
+    service.connect('/api/events', vi.fn(), vi.fn());
+    latest().emitOpen();
+
+    for (let i = 0; i < 10; i++) {
+      vi.advanceTimersByTime(20000);
+      latest().emitPing();
+    }
+
+    expect(instances).toHaveLength(1);
+  });
+
+  it('reconnects at once when the app comes back to the foreground with a dead stream', () => {
+    const service = new LiveUpdatesService();
+    service.connect('/api/events', vi.fn(), vi.fn());
+    latest().emitOpen();
+
+    // iOS froze the app: no timers ran, the stream died meanwhile.
+    vi.setSystemTime(Date.now() + 5 * 60 * 1000);
+    document.dispatchEvent(new Event('visibilitychange'));
+
+    expect(instances).toHaveLength(2);
+    service.disconnect();
+  });
+
+  it('skips the long backoff when the phone comes back online', () => {
+    const service = new LiveUpdatesService();
+    service.connect('/api/events', vi.fn(), vi.fn());
+    for (let i = 0; i < 5; i++) {
+      latest().emitError();
+      vi.runOnlyPendingTimers();
+    }
+    latest().emitError(); // now waiting 30s
+    const before = instances.length;
+
+    window.dispatchEvent(new Event('online'));
+
+    expect(instances).toHaveLength(before + 1);
+    service.disconnect();
+  });
+
+  it('tells the app when the stream comes back, so it can catch up', () => {
+    const onReconnect = vi.fn();
+    const service = new LiveUpdatesService();
+    service.connect('/api/events', vi.fn(), vi.fn(), onReconnect);
+
+    latest().emitOpen();
+    expect(onReconnect).not.toHaveBeenCalled(); // first open is not a reconnect
+
+    latest().emitError();
+    vi.advanceTimersByTime(1000);
+    latest().emitOpen();
+    expect(onReconnect).toHaveBeenCalledTimes(1);
+    service.disconnect();
+  });
+
+  it('stops listening for foreground and online events after disconnecting', () => {
+    const service = new LiveUpdatesService();
+    service.connect('/api/events', vi.fn(), vi.fn());
+    service.disconnect();
+
+    window.dispatchEvent(new Event('online'));
+    expect(instances).toHaveLength(1);
   });
 });
 

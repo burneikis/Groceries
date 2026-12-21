@@ -20,9 +20,11 @@ export class CliApiError extends Error {
  */
 export function createClient(baseUrl, fetchImpl = fetch) {
   const root = baseUrl.replace(/\/+$/, '');
-  // One id per CLI run: open apps skip only their own change ids, so they
-  // apply ours, and server logs can tell the CLI's changes apart.
+  // One prefix per CLI run, so server logs can tell the CLI's changes apart.
+  // Each write still needs its own id: the server treats a repeated changeId
+  // as a retry of the same write and answers it without writing again.
   const changeId = `cli-${randomUUID()}`;
+  let writes = 0;
 
   async function request(method, path, body) {
     let res;
@@ -30,7 +32,7 @@ export function createClient(baseUrl, fetchImpl = fetch) {
       res = await fetchImpl(`${root}/api${path}`, {
         method,
         headers: body ? { 'Content-Type': 'application/json' } : undefined,
-        body: body ? JSON.stringify({ ...body, changeId }) : undefined,
+        body: body ? JSON.stringify({ ...body, changeId: `${changeId}-${++writes}` }) : undefined,
       });
     } catch (error) {
       throw new Error(`Could not reach the Groceries server at ${root} (${error.cause?.code ?? error.message})`);

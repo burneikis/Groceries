@@ -20,6 +20,7 @@ router.post('/reset', (req, res) => {
       'recurring_items',
       'item_category_mappings',
       'categories',
+      'processed_changes',
     ]) {
       db.prepare(`DELETE FROM ${table}`).run();
     }

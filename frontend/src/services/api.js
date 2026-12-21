@@ -1,11 +1,32 @@
 const API_BASE = '/api';
 
-/** The request never reached the server (offline, DNS, connection refused). */
+/**
+ * Give up on a request after this long. On one bar of signal a request can
+ * hang for a minute or more before the phone reports a failure; treating a
+ * slow request as "offline" keeps the app responsive and lets the change go
+ * through the sync queue instead. Writes carry a changeId, so if the slow
+ * request did reach the server, the retry is answered without writing twice.
+ */
+export const REQUEST_TIMEOUT_MS = 10000;
+
+/**
+ * Statuses that say "the server could not be reached right now" rather than
+ * "this change is wrong": a proxy with the app restarting behind it (502,
+ * 503, 504), a timeout (408) or rate limiting (429). Retrying later is right.
+ */
+const TRANSIENT_STATUSES = new Set([408, 425, 429, 502, 503, 504]);
+
+/**
+ * The request did not get a usable answer from our server: offline, DNS,
+ * connection dropped, too slow, a shop Wi-Fi login page, or a proxy saying
+ * the server is down. The change may or may not have reached the server.
+ */
 export class NetworkError extends Error {
-  constructor(cause) {
+  constructor(cause, reason = 'network') {
     super('Network request failed');
     this.name = 'NetworkError';
     this.cause = cause;
+    this.reason = reason;
   }
 }
 
@@ -19,24 +40,55 @@ export class ApiError extends Error {
 
   /** 4xx responses will never succeed on replay, so queued entries can be dropped. */
   get isPermanent() {
-    return this.status >= 400 && this.status < 500;
+    return this.status >= 400 && this.status < 500 && !TRANSIENT_STATUSES.has(this.status);
   }
 }
 
-async function request(path, { headers, ...options } = {}) {
+const isJson = (res) => /\bjson\b/i.test(res.headers.get('content-type') ?? '');
+
+async function request(path, { headers, timeout = REQUEST_TIMEOUT_MS, ...options } = {}) {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeout);
+
   let res;
+  let data = null;
   try {
     res = await fetch(`${API_BASE}${path}`, {
       ...options,
+      // Our own IndexedDB copy is the offline cache; never let the browser
+      // answer from an old HTTP cache entry and pass it off as fresh.
+      cache: 'no-store',
+      signal: controller.signal,
       headers: { 'Content-Type': 'application/json', ...headers },
     });
+
+    if (TRANSIENT_STATUSES.has(res.status)) {
+      throw new NetworkError(new Error(`HTTP ${res.status}`), 'unavailable');
+    }
+
+    if (res.status === 204) return null;
+
+    if (!isJson(res)) {
+      // A captive portal or a proxy error page, not our API. Treat it as
+      // unreachable so the change is queued instead of taken as a success.
+      throw new NetworkError(new Error(`Unexpected ${res.headers.get('content-type') || 'response'}`), 'not-our-server');
+    }
+
+    // Reading the body can also stall or break on a bad connection.
+    data = await res.json().catch((error) => {
+      if (res.ok) throw new NetworkError(error, 'body');
+      return null;
+    });
   } catch (error) {
-    throw new NetworkError(error);
+    if (error instanceof NetworkError) throw error;
+    throw new NetworkError(error, timedOut ? 'timeout' : 'network');
+  } finally {
+    clearTimeout(timer);
   }
-
-  if (res.status === 204) return null;
-
-  const data = await res.json().catch(() => null);
 
   if (!res.ok) {
     throw new ApiError(res.status, data?.error || `Request failed: ${res.status}`);
@@ -74,9 +126,13 @@ export const itemsApi = {
     method: 'POST',
     body: JSON.stringify({ ...item, changeId }),
   }),
-  update: (id, item, changeId) => request(`/items/${id}`, {
+  /**
+   * @param {object} [base] - the item as it was before this edit, so the
+   *   server keeps other phones' newer changes to fields this edit left alone
+   */
+  update: (id, item, changeId, base) => request(`/items/${id}`, {
     method: 'PUT',
-    body: JSON.stringify({ ...item, changeId }),
+    body: JSON.stringify({ ...item, ...(base ? { base } : {}), changeId }),
   }),
   toggleCheck: (id, checked, changeId) => request(`/items/${id}/check`, {
     method: 'PATCH',

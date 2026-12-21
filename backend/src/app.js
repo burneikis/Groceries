@@ -11,6 +11,7 @@ import recurringRouter from './routes/recurring.js';
 import eventsRouter from './routes/events.js';
 import stateRouter from './routes/state.js';
 import testingRouter from './routes/testing.js';
+import { idempotency } from './services/idempotency.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -42,6 +43,10 @@ export function createApp({ logRequests = true, publicPath } = {}) {
   app.get('/health', (req, res) => {
     res.json({ status: 'ok', timestamp: new Date().toISOString() });
   });
+
+  // Retried writes (same changeId) get the first answer back instead of
+  // running twice. Must come after the JSON body parser.
+  app.use('/api', idempotency);
 
   app.use('/api/categories', categoriesRouter);
   app.use('/api/items', itemsRouter);

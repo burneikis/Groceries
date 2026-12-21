@@ -31,29 +31,12 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
-        // Never intercept /api/events: it is an infinite SSE stream, and
-        // buffering it in a NetworkFirst handler stalls live updates.
         navigateFallbackDenylist: [/^\/api\//],
-        runtimeCaching: [
-          {
-            urlPattern: ({ url, request }) =>
-              url.pathname.startsWith('/api/') &&
-              url.pathname !== '/api/events' &&
-              request.method === 'GET',
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'api-cache',
-              expiration: {
-                maxEntries: 100,
-                maxAgeSeconds: 60 * 60 * 24, // 24 hours
-              },
-              networkTimeoutSeconds: 5,
-              cacheableResponse: {
-                statuses: [200],
-              },
-            },
-          },
-        ],
+        // No runtime caching of /api: the app keeps its own copy of the list
+        // in IndexedDB and falls back to it when offline. A service-worker
+        // cache of GET answers used to step in whenever the network took
+        // more than 5 seconds, handing the app a copy up to a day old as if
+        // it were fresh, which put back deleted items and unticked ticked ones.
       },
     }),
   ],

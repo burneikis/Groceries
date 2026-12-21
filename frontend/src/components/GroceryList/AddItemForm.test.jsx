@@ -107,4 +107,16 @@ describe('AddItemForm', () => {
     await waitFor(() => expect(nameInput()).toHaveValue(''));
     expect(createItem).toHaveBeenCalledTimes(1);
   });
+
+  it('clears the field at once so the next item can be typed while the last is sending', async () => {
+    createItem.mockReturnValue(new Promise(() => {})); // one bar of signal
+    const user = userEvent.setup();
+    render(<AddItemForm />);
+
+    await user.type(nameInput(), 'Milk{Enter}');
+    expect(nameInput()).toHaveValue('');
+
+    await user.type(nameInput(), 'Eggs{Enter}');
+    expect(createItem).toHaveBeenCalledTimes(2);
+  });
 });

@@ -4,8 +4,15 @@ import { resolve } from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError, NetworkError, categoriesApi, itemsApi, mealPlanApi, recipesApi, recurringApi } from './api';
-import { getSyncQueue } from './db';
-import { createTempId, processQueue, queueMutation } from './sync';
+import { addToSyncQueue, getSyncQueue } from './db';
+import {
+  createTempId,
+  processQueue,
+  queueMutation,
+  recordCreated,
+  refersToUnsavedRecord,
+  startSyncLoop,
+} from './sync';
 
 vi.mock('./api', async (importOriginal) => {
   const actual = await importOriginal();
@@ -151,7 +158,7 @@ describe('processQueue', () => {
 
     const result = await processQueue();
 
-    expect(itemsApi.update).toHaveBeenCalledWith(42, { name: 'Oat milk' }, expect.any(String));
+    expect(itemsApi.update).toHaveBeenCalledWith(42, { name: 'Oat milk' }, expect.any(String), undefined);
     expect(itemsApi.delete).toHaveBeenCalledWith(42, expect.any(String));
     expect(result.synced).toBe(3);
   });
@@ -235,5 +242,196 @@ describe('recurring items', () => {
     await processQueue();
 
     expect(mealPlanApi.confirm).toHaveBeenCalledWith([1], [], [], expect.any(String));
+  });
+});
+
+describe('a patchy connection', () => {
+  it('sends a queued change with the changeId it was queued with, on every try', async () => {
+    itemsApi.toggleCheck
+      .mockRejectedValueOnce(new NetworkError(null, 'timeout'))
+      .mockResolvedValueOnce({});
+
+    await queueMutation('items.toggleCheck', { id: 3, checked: true }, undefined, 'tick-1');
+    await processQueue();
+    await processQueue();
+
+    // Same id both times: if the first try did reach the server, the server
+    // knows the second is a retry and does not apply it twice.
+    expect(itemsApi.toggleCheck.mock.calls.map((c) => c[2])).toEqual(['tick-1', 'tick-1']);
+  });
+
+  it('gives an entry queued by an older version an id, and keeps it for retries', async () => {
+    itemsApi.delete.mockRejectedValueOnce(new NetworkError()).mockResolvedValueOnce(null);
+    await addToSyncQueue({ action: 'items.delete', data: { id: 4 } }); // no changeId
+
+    await processQueue();
+    const [stored] = await getSyncQueue();
+    expect(stored.changeId).toEqual(expect.any(String));
+
+    await processQueue();
+    expect(itemsApi.delete.mock.calls[1][1]).toBe(stored.changeId);
+  });
+
+  it('keeps a placeholder\'s real id when the signal drops halfway through', async () => {
+    // Offline: add Bread, then tick it. Back in range: the add goes through,
+    // then the signal drops before the tick is sent.
+    const tempId = createTempId();
+    itemsApi.create.mockResolvedValue({ id: 55, name: 'Bread' });
+    itemsApi.toggleCheck.mockRejectedValueOnce(new NetworkError()).mockResolvedValueOnce({});
+
+    await queueMutation('items.create', { item: { name: 'Bread' } }, tempId);
+    await queueMutation('items.toggleCheck', { id: tempId, checked: true });
+
+    const first = await processQueue();
+    expect(first).toMatchObject({ synced: 1, remaining: 1 });
+
+    // The saved tick already points at the real item...
+    const [waiting] = await getSyncQueue();
+    expect(waiting.data.id).toBe(55);
+
+    // ...so it is sent, not dropped as an orphan, on the next try.
+    const second = await processQueue();
+    expect(second).toMatchObject({ synced: 1, failed: 0, remaining: 0 });
+    expect(itemsApi.toggleCheck).toHaveBeenLastCalledWith(55, true, expect.any(String));
+  });
+
+  it('keeps an item whose new aisle could not be saved, without the aisle', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const tempAisle = createTempId();
+    categoriesApi.create.mockRejectedValue(new ApiError(409, 'That name already exists'));
+    itemsApi.create.mockResolvedValue({ id: 9 });
+
+    await queueMutation('categories.create', { name: 'Snacks' }, tempAisle);
+    await queueMutation('items.create', { item: { name: 'Crisps', category_id: tempAisle } }, createTempId());
+
+    const result = await processQueue();
+
+    expect(itemsApi.create).toHaveBeenCalledWith({ name: 'Crisps', category_id: null }, expect.any(String));
+    expect(result).toMatchObject({ synced: 1, failed: 1 });
+    expect(result.dropped).toEqual([{ action: 'categories.create', reason: 'That name already exists' }]);
+  });
+
+  it('also sends a change queued while a send was already running', async () => {
+    let release;
+    itemsApi.delete.mockImplementationOnce(() => new Promise((r) => { release = r; }));
+    itemsApi.toggleCheck.mockResolvedValue({});
+
+    await queueMutation('items.delete', { id: 1 });
+    const first = processQueue();
+    await vi.waitFor(() => expect(release).toBeTypeOf('function'));
+
+    await queueMutation('items.toggleCheck', { id: 2, checked: true });
+    const second = processQueue(); // joins the running one
+    release(null);
+
+    const result = await first;
+    expect(await second).toBe(result);
+    expect(itemsApi.toggleCheck).toHaveBeenCalledWith(2, true, expect.any(String));
+    expect(result.remaining).toBe(0);
+  });
+
+  it('points changes queued after an add at the real id once the add is saved', async () => {
+    const tempId = createTempId();
+    await queueMutation('items.toggleCheck', { id: tempId, checked: true });
+    expect(refersToUnsavedRecord('items.toggleCheck', { id: tempId })).toBe(true);
+
+    await recordCreated(tempId, 77);
+
+    const [entry] = await getSyncQueue();
+    expect(entry.data.id).toBe(77);
+    expect(refersToUnsavedRecord('items.toggleCheck', { id: tempId })).toBe(false);
+
+    // A change queued later is translated as it goes in.
+    await queueMutation('items.delete', { id: tempId });
+    expect((await getSyncQueue())[1].data.id).toBe(77);
+  });
+
+  it('does not mistake a negative list position for a placeholder id', async () => {
+    itemsApi.reorder.mockResolvedValue([]);
+    await queueMutation('items.reorder', { items: [{ id: 1, position_in_list: -1 }] });
+    expect(await processQueue()).toMatchObject({ synced: 1, failed: 0 });
+  });
+
+  it('carries the pre-edit copy of an item along with a queued edit', async () => {
+    itemsApi.update.mockResolvedValue({});
+    const base = { name: 'Milk', amount: '1' };
+    await queueMutation('items.update', { id: 1, item: { name: 'Milk', amount: '2' }, base });
+    await processQueue();
+    expect(itemsApi.update).toHaveBeenCalledWith(1, { name: 'Milk', amount: '2' }, expect.any(String), base);
+  });
+});
+
+describe('startSyncLoop', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('keeps retrying, waiting longer each time, while changes are waiting', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5); // no jitter
+    const flush = vi.fn().mockResolvedValue({ remaining: 1 });
+    const loop = startSyncLoop(flush);
+
+    await loop.kick();
+    expect(flush).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(flush).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(flush).toHaveBeenCalledTimes(3);
+    await vi.advanceTimersByTimeAsync(8000);
+    expect(flush).toHaveBeenCalledTimes(4);
+
+    loop.stop();
+  });
+
+  it('stops retrying once the queue is empty', async () => {
+    const flush = vi.fn().mockResolvedValueOnce({ remaining: 1 }).mockResolvedValue({ remaining: 0 });
+    const loop = startSyncLoop(flush);
+
+    await loop.kick();
+    await vi.advanceTimersByTimeAsync(5000);
+    await vi.advanceTimersByTimeAsync(120000);
+
+    expect(flush).toHaveBeenCalledTimes(2);
+    loop.stop();
+  });
+
+  it('tries at once when the phone comes online or the app comes to the front', async () => {
+    const flush = vi.fn().mockResolvedValue({ remaining: 0 });
+    const loop = startSyncLoop(flush);
+
+    window.dispatchEvent(new Event('online'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('pageshow'));
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(flush).toHaveBeenCalledTimes(3);
+    loop.stop();
+
+    window.dispatchEvent(new Event('online'));
+    expect(flush).toHaveBeenCalledTimes(3);
+  });
+
+  it('survives a flush that throws and tries again later', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const flush = vi.fn().mockRejectedValueOnce(new Error('IDB gone')).mockResolvedValue({ remaining: 0 });
+    const loop = startSyncLoop(flush);
+
+    await loop.kick();
+    await vi.advanceTimersByTimeAsync(3000);
+
+    expect(flush).toHaveBeenCalledTimes(2);
+    loop.stop();
+  });
+
+  it('waits after a failed send instead of retrying straight away', async () => {
+    const flush = vi.fn().mockResolvedValue({ remaining: 0 });
+    const loop = startSyncLoop(flush);
+
+    loop.retryLater();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(flush).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(flush).toHaveBeenCalledTimes(1);
+    loop.stop();
   });
 });
