@@ -20,6 +20,41 @@ test.describe('Navigation', () => {
     await expect(page.getByRole('textbox', { name: 'Item name' })).toBeVisible();
   });
 
+  test('slides to the new tab, leaving only that screen, at the top', async ({ page, api }) => {
+    for (let i = 1; i <= 30; i++) await api.addItem({ name: `Thing ${i}`, category: 'Dairy & Eggs' });
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: 'Check Thing 30', exact: true })).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 400));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(400);
+
+    // Hold the slide at its first frame to look at it.
+    const hold = await page.addStyleTag({
+      content: 'main > * { animation-play-state: paused !important; }',
+    });
+    await nav(page, 'Settings').click();
+    const screens = page.locator('main > *');
+    await expect(screens).toHaveCount(2);
+    const width = page.viewportSize().width;
+    const held = await screens.evaluateAll((els) =>
+      els.map((el) => ({ x: el.getBoundingClientRect().x, scrollTop: el.scrollTop, inert: el.inert }))
+    );
+    expect(held).toEqual([
+      { x: 0, scrollTop: 400, inert: true },
+      { x: width, scrollTop: 0, inert: false },
+    ]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+
+    await hold.evaluate((el) => el.remove());
+    await expect(screens).toHaveCount(1);
+    await expect(page.getByRole('textbox', { name: 'Recurring item name' })).toBeVisible();
+    await expect(page.getByPlaceholder('Item name')).toHaveCount(0);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+
+    await page.goBack();
+    await expect(page.getByRole('textbox', { name: 'Item name' })).toBeVisible();
+    await expect(screens).toHaveCount(1);
+  });
+
   test('marks the current tab', async ({ page }) => {
     await page.goto('/settings');
     await expect(nav(page, 'Settings')).toHaveAttribute('aria-current', 'page');
