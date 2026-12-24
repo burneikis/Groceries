@@ -1,18 +1,14 @@
 import { NavLink, useLocation } from 'react-router-dom'
 import { ListTabIcon, RecipesTabIcon, SettingsTabIcon } from './Icons'
+import { TAB_PATHS, tabIndex } from '../utils/tabs'
+
+const [list, recipes, settings] = TAB_PATHS
 
 const tabs = [
-  { to: '/', label: 'List', icon: ListTabIcon, end: true },
-  { to: '/recipes', label: 'Recipes', icon: RecipesTabIcon },
-  { to: '/settings', label: 'Settings', icon: SettingsTabIcon },
+  { to: list, label: 'List', icon: ListTabIcon, end: true },
+  { to: recipes, label: 'Recipes', icon: RecipesTabIcon },
+  { to: settings, label: 'Settings', icon: SettingsTabIcon },
 ]
-
-/** Which tab a path belongs to, for the sliding pill. */
-function tabIndex(pathname) {
-  if (pathname.startsWith('/recipes')) return 1
-  if (pathname.startsWith('/settings')) return 2
-  return 0
-}
 
 export default function Navigation() {
   const { pathname } = useLocation()

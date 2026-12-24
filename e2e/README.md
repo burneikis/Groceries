@@ -104,6 +104,7 @@ test in the same change.
 
 **App** (`app.spec.js`)
 - Bottom navigation, current tab marked, unknown address goes to the list
+- Switching tabs slides the screens and leaves only the new one, at the top
 - Two phones: an item added or ticked on one shows on the other live
 - Offline: banner, add and tick offline, syncs to the server when back online
 - A server error shows a message that can be dismissed

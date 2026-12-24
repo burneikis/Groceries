@@ -143,6 +143,27 @@ textarea:focus-visible,
   to { opacity: 1; transform: none; }
 }
 
+/* Switching tabs: the new screen pushes the old one out sideways. */
+@keyframes tab-in-right {
+  from { transform: translateX(100%); }
+  to { transform: none; }
+}
+
+@keyframes tab-in-left {
+  from { transform: translateX(-100%); }
+  to { transform: none; }
+}
+
+@keyframes tab-out-right {
+  from { transform: none; }
+  to { transform: translateX(-100%); }
+}
+
+@keyframes tab-out-left {
+  from { transform: none; }
+  to { transform: translateX(100%); }
+}
+
 @keyframes sheet-up {
   from { transform: translateY(100%); }
   to { transform: none; }
@@ -199,6 +220,11 @@ textarea:focus-visible,
    a leftover transform would trap position: fixed children. */
 .animate-screen-in { animation: screen-in 0.45s var(--ease-out-soft) backwards; }
 .animate-push-in { animation: push-in 0.45s var(--ease-out-soft) backwards; }
+.animate-tab-in-right { animation: tab-in-right 0.35s var(--ease-out-soft) backwards; }
+.animate-tab-in-left { animation: tab-in-left 0.35s var(--ease-out-soft) backwards; }
+/* The old screen stays off to the side until it is removed. */
+.animate-tab-out-right { animation: tab-out-right 0.35s var(--ease-out-soft) both; }
+.animate-tab-out-left { animation: tab-out-left 0.35s var(--ease-out-soft) both; }
 .animate-sheet-up { animation: sheet-up 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; }
 .animate-dialog-in { animation: dialog-in 0.35s cubic-bezier(0.3, 1.4, 0.5, 1) backwards; }
 .animate-fade-in { animation: fade-in 0.3s ease-out backwards; }
