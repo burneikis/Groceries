@@ -49,6 +49,7 @@ export default defineConfig({
         PORT: String(API_PORT),
         DATABASE_PATH: join(here, '.tmp', 'e2e.db'),
         E2E_RESET: 'true',
+        BACKUP_INTERVAL_HOURS: '0', // no backups of the throwaway test database
         NODE_ENV: 'test',
       },
       stdout: 'ignore',

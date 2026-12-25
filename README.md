@@ -143,6 +143,65 @@ error or no match.
 The API has no authentication, so keep the server reachable only on your own
 network or tailnet.
 
+## Database backups
+
+Everything lives in one SQLite file (`data/grocery.db`), so the server keeps
+copies of it by itself. No setup is needed.
+
+- **When:** 5 seconds after the server starts, then every 24 hours. A backup is
+  skipped if nothing has changed since the newest one, so the copies kept are
+  always different versions.
+- **Where:** `data/backups/` next to the database. With Docker that is
+  `./data/backups/` on the host, because `./data` is mounted into the container.
+- **How many:** the newest 14 are kept; older ones are deleted.
+- **How:** SQLite's online backup, so each copy is consistent even while the app
+  is writing. (Copying `grocery.db` with `cp` while the server runs can miss the
+  latest changes, which may still be in `grocery.db-wal`.) Each copy is checked
+  with `PRAGMA quick_check` and is one self-contained `.db` file you can open
+  with `sqlite3`.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `BACKUP_DIR` | `backups` next to the database | Where backups go |
+| `BACKUP_INTERVAL_HOURS` | `24` | How often; `0` turns automatic backups off |
+| `BACKUP_KEEP` | `14` | How many to keep |
+
+A failed backup is logged (`Backup failed: ...`) and the app carries on.
+
+### Restore while the app runs
+
+```bash
+docker exec groceries groceries backups                    # list them, newest first
+docker exec groceries groceries backups restore latest --dry-run   # only check it
+docker exec groceries groceries backups restore grocery-2026-12-24T03-00-00-000Z.db
+docker exec groceries groceries backups now                # make one now
+```
+
+`restore` first saves the current database as a `...-before-restore.db` backup
+(so a wrong restore can be undone by restoring that one), then replaces
+everything in one transaction. Open apps update straight away. The same is
+available over HTTP: `GET /api/backups`, `POST /api/backups`, and
+`POST /api/backups/<name|latest>/restore[?dry_run=true]`.
+
+### Restore by hand (server stopped)
+
+If the server won't start, put a backup file back directly:
+
+```bash
+docker compose stop groceries
+mv data/grocery.db data/grocery.db.broken
+rm -f data/grocery.db-wal data/grocery.db-shm   # must go, or SQLite replays them onto the backup
+cp data/backups/grocery-2026-12-24T03-00-00-000Z.db data/grocery.db
+docker compose start groceries
+```
+
+### Keeping a copy somewhere else
+
+`data/backups/` is on the same disk as the database. It protects against
+mistakes (a cleared list, a bad import) and a damaged database file, but not
+against losing the machine or its disk. For that, copy `data/backups/` to
+another machine or a storage service.
+
 ## Project Structure
 
 ```
@@ -200,6 +259,9 @@ Groceries/
 - `POST /api/mealplan/confirm` - Add the chosen dinners' ingredients (and any `recurringItemIds`) to the list and record the plan
 
 ### Backup
+- `GET /api/backups` - Database backups the server has made, newest first
+- `POST /api/backups` - Make a backup now
+- `POST /api/backups/:name/restore` - Restore a backup (`latest` works as a name; `?dry_run=true` only checks it)
 - `GET /api/state` - The whole database as one JSON backup
 - `PUT /api/state` - Replace everything with a backup in one transaction (`?dry_run=true` only checks it)
 
@@ -229,6 +291,10 @@ The app is built to be used in a shop where the signal comes and goes.
 PORT=3000
 DATABASE_PATH=./data/grocery.db
 NODE_ENV=development
+# Optional, see "Database backups"
+BACKUP_DIR=./data/backups
+BACKUP_INTERVAL_HOURS=24
+BACKUP_KEEP=14
 ```
 
 ### Frontend

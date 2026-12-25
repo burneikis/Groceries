@@ -62,6 +62,12 @@ Backup and restore
   groceries import before.json        # put everything back
   cat before.json | groceries import
 
+  backups                             Database backups the server keeps (newest first)
+  backups now                         Make a backup now
+  backups restore <name|latest> [--dry-run]
+                                      Put a backup back while the app runs. The current
+                                      database is saved as a "before-restore" backup first.
+
 Items, recipes and categories can be named (case and plurals don't matter)
 or given by id. A name that matches more than one thing is an error that
 lists the ids to choose from. --aisle works anywhere --category does.
@@ -310,6 +316,10 @@ async function dispatch({ command, args, opts, api, print, io, out, err }) {
 
     case 'import':
       return importCommand({ args, opts, api, print, io, err });
+
+    case 'backups':
+    case 'backup':
+      return backupsCommand({ args, opts, api, print });
 
     case 'recipes': {
       const recipes = await api.get('/recipes');
@@ -642,6 +652,47 @@ async function importCommand({ args, opts, api, print, io, err }) {
   const result = await api.put('/state', backup);
   if (!opts.json) err(`Saved the previous state to ${safety}`);
   return print({ ...result, previousStateFile: safety }, `Restored ${describeCounts(result.counts)}`);
+}
+
+function formatSize(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+async function backupsCommand({ args, opts, api, print }) {
+  const [sub, ...rest] = args;
+  switch (sub) {
+    case undefined:
+    case 'list': {
+      const result = await api.get('/backups');
+      const lines = result.backups.map((b) =>
+        `  ${b.name}  ${formatSize(b.size).padStart(7)}${b.label ? `  (${b.label})` : ''}`);
+      const text = lines.length
+        ? [`${result.backups.length} backup${result.backups.length === 1 ? '' : 's'} in ${result.dir} (keeping ${result.keep}):`, ...lines].join('\n')
+        : `No backups yet in ${result.dir}.`;
+      return print(result, text);
+    }
+
+    case 'now': {
+      const backup = await api.post('/backups');
+      return print(backup, `Saved ${backup.name} (${formatSize(backup.size)})`);
+    }
+
+    case 'restore': {
+      if (!rest[0]) throw new UsageError('Usage: groceries backups restore <name|latest> [--dry-run]');
+      const name = encodeURIComponent(rest[0]);
+      if (opts['dry-run']) {
+        const result = await api.post(`/backups/${name}/restore?dry_run=true`);
+        return print(result, `${result.from} is valid and would restore ${describeCounts(result.counts)}. Nothing was changed.`);
+      }
+      const result = await api.post(`/backups/${name}/restore`);
+      return print(result, `Restored ${describeCounts(result.counts)} from ${result.from}.\nThe database as it was is saved as ${result.savedCurrentAs}.`);
+    }
+
+    default:
+      throw new UsageError('Usage: groceries backups [list|now|restore <name|latest>]');
+  }
 }
 
 function describeCounts(counts) {

@@ -8,9 +8,12 @@ import { parseIngredient, resolveOne, run } from './run.js';
 let server;
 let url;
 
+let backupDir;
+
 beforeEach(async () => {
   silenceConsole();
-  const app = createTestApp();
+  backupDir = await mkdtemp(join(tmpdir(), 'groceries-cli-backups-'));
+  const app = createTestApp({ backup: { dir: backupDir, intervalHours: 0, keep: 14 } });
   server = await new Promise((resolve) => {
     const s = app.listen(0, '127.0.0.1', () => resolve(s));
   });
@@ -20,6 +23,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await new Promise((resolve) => server.close(resolve));
   destroyTestApp();
+  await rm(backupDir, { recursive: true, force: true });
   vi.restoreAllMocks();
 });
 
@@ -382,6 +386,44 @@ describe('backup and restore', () => {
     expect(result.code).toBe(1);
     expect(result.err).toContain('Not a Groceries backup');
     expect(await json('list')).toHaveLength(1);
+  });
+});
+
+describe('server backups', () => {
+  it('lists, makes and restores backups', async () => {
+    expect((await cli('backups')).out).toBe(`No backups yet in ${backupDir}.`);
+
+    await cli('add', 'milk');
+    const made = await cli('backups', 'now');
+    expect(made.code).toBe(0);
+    expect(made.out).toMatch(/^Saved grocery-.*-manual\.db \(\d+ KB\)$/);
+
+    await cli('add', 'cheese');
+    const listed = await cli('backups');
+    expect(listed.out).toContain('1 backup in');
+    expect(listed.out).toContain('(manual)');
+
+    const checked = await cli('backups', 'restore', 'latest', '--dry-run');
+    expect(checked.out).toContain('would restore 1 list item');
+    expect((await json('list')).map((i) => i.name)).toEqual(['milk', 'cheese']);
+
+    const restored = await cli('backups', 'restore', 'latest');
+    expect(restored.code).toBe(0);
+    expect(restored.out).toMatch(/Restored 1 list item, 10 categories.* from grocery-.*-manual\.db/);
+    expect(restored.out).toMatch(/saved as grocery-.*-before-restore\.db/);
+    expect((await json('list')).map((i) => i.name)).toEqual(['milk']);
+
+    const all = await json('backups');
+    expect(all.backups.map((b) => b.label)).toEqual(['before-restore', 'manual']);
+  });
+
+  it('explains a missing backup and bad usage', async () => {
+    const missing = await cli('backups', 'restore', 'latest');
+    expect(missing.code).toBe(1);
+    expect(missing.err).toContain('There are no backups yet');
+
+    expect((await cli('backups', 'restore')).code).toBe(2);
+    expect((await cli('backups', 'fly')).code).toBe(2);
   });
 });
 
