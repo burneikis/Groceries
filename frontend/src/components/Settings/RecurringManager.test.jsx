@@ -123,9 +123,10 @@ describe('RecurringManager', () => {
     expect(deleteRecurringItem).toHaveBeenCalledWith(1);
   });
 
-  it('explains what recurring items are for when there are none', () => {
+  it('shows only the add form when there are none', () => {
     useStore.setState({ recurringItems: [] });
     render(<RecurringManager />);
-    expect(screen.getByText(/dinner planner/)).toBeInTheDocument();
+    expect(nameInput()).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Delete / })).not.toBeInTheDocument();
   });
 });

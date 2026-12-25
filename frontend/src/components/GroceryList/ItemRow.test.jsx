@@ -132,20 +132,24 @@ describe('deleting', () => {
     await user.click(screen.getByRole('button', { name: 'Delete item' }));
   };
 
-  it('confirms before deleting', async () => {
-    const user = userEvent.setup();
-    await openAndDelete(user);
-
-    expect(window.confirm).toHaveBeenCalledWith('Delete "Milk"?');
-    expect(deleteItem).toHaveBeenCalledWith(1);
-  });
-
-  it('does not delete when the confirmation is declined', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
+  it('asks again in the sheet before deleting', async () => {
     const user = userEvent.setup();
     await openAndDelete(user);
 
     expect(deleteItem).not.toHaveBeenCalled();
+    expect(screen.getByText('Delete Milk?')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(deleteItem).toHaveBeenCalledWith(1);
+    expect(window.confirm).not.toHaveBeenCalled();
+  });
+
+  it('does not delete when Keep is pressed', async () => {
+    const user = userEvent.setup();
+    await openAndDelete(user);
+    await user.click(screen.getByRole('button', { name: 'Keep' }));
+
+    expect(deleteItem).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Delete item' })).toBeInTheDocument();
   });
 });
 

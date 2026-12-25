@@ -192,7 +192,6 @@ export default function ImportSheet({ initialUrl = '', onDraft, onClose }) {
         </>
       )}
 
-      <p className="mt-1 text-center text-xs text-mute">Nothing is saved until you press Save.</p>
     </Sheet>
   )
 }

@@ -2,9 +2,10 @@ import { useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import useStore from '../../store/useStore'
 import RecipeCard from './RecipeCard'
-import LoadingSpinner from '../LoadingSpinner'
 import { ArrowIcon, CloseIcon, PlusIcon } from '../Icons'
 import { editorDraftFromPreview, siteName } from '../../utils/recipeImport'
+
+const SKELETON_WIDTHS = ['62%', '48%', '70%', '54%']
 
 export default function RecipesView() {
   const {
@@ -46,9 +47,12 @@ export default function RecipesView() {
   const isInitialLoad = loading.recipes && recipes.length === 0
 
   return (
-    <div className="max-w-lg mx-auto px-5 pt-[calc(env(safe-area-inset-top,0px)+14px)]">
-      <div className="flex items-center justify-between h-11">
-        <span className="text-[13px] font-medium text-mute">Star the dinners you cook often</span>
+    <div className="max-w-lg mx-auto px-5 pt-[calc(env(safe-area-inset-top,0px)+22px)]">
+      {/* Title and New share one line, starting where the list's header does. */}
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="font-display text-[44px] leading-none font-semibold tracking-[-0.04em]">
+          Recipes
+        </h1>
         <Link
           to="/recipes/new"
           aria-label="New Recipe"
@@ -58,9 +62,6 @@ export default function RecipesView() {
           New
         </Link>
       </div>
-      <h1 className="mt-0.5 font-display text-[44px] leading-none font-semibold tracking-[-0.04em]">
-        Recipes
-      </h1>
 
       {recipeImports.length > 0 && (
         <section aria-label="Recipes to review" className="mt-4 p-3.5 rounded-[20px] bg-soft">
@@ -112,13 +113,26 @@ export default function RecipesView() {
         </span>
       </Link>
 
-      <div className="mt-2.5">
+      <ul className="mt-2.5">
         {recipes.map((recipe, index) => (
           <RecipeCard key={recipe.id} recipe={recipe} index={index} />
         ))}
-      </div>
+      </ul>
 
-      {isInitialLoad && <LoadingSpinner />}
+      {isInitialLoad && (
+        <div role="status" aria-label="Loading recipes">
+          {SKELETON_WIDTHS.map((w) => (
+            <div key={w} className="flex items-center gap-3 min-h-[66px] border-b border-line animate-shimmer">
+              <span className="w-5 h-5 -ml-0.5 rounded-full bg-soft flex-none" />
+              <span className="flex-1 flex flex-col gap-2">
+                <span className="h-3.5 rounded-full bg-soft" style={{ width: w }} />
+                <span className="h-2.5 w-24 rounded-full bg-soft" />
+              </span>
+              <span className="w-16 h-9 rounded-full bg-soft flex-none" />
+            </div>
+          ))}
+        </div>
+      )}
 
       {!isInitialLoad && recipes.length === 0 && (
         <div className="pt-12 text-center">

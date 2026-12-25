@@ -233,8 +233,20 @@ export default function RecipeEditorView() {
 
   if (loading) {
     return (
-      <div className="max-w-lg mx-auto px-5 py-16 flex justify-center text-mute" role="status" aria-label="Loading">
-        <Spinner size={22} />
+      <div
+        className="max-w-lg mx-auto px-5 pt-[calc(env(safe-area-inset-top,0px)+14px)] animate-shimmer"
+        role="status"
+        aria-label="Loading"
+      >
+        <div className="h-11" />
+        <div className="h-[52px] mt-2 flex items-center">
+          <span className="h-7 w-3/5 rounded-full bg-soft" />
+        </div>
+        <div className="min-h-14 mt-1.5 rounded-[14px] bg-soft" />
+        <div className="h-9 mt-[22px]" />
+        {[0, 1].map((i) => (
+          <div key={i} className="h-[124px] mt-2 rounded-[14px] bg-soft" />
+        ))}
       </div>
     )
   }

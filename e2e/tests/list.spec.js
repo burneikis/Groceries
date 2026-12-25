@@ -164,15 +164,16 @@ test.describe('Grocery list', () => {
     await page.goto('/');
 
     // Delete lives in the item's edit sheet.
+    // It asks again inside the sheet, not in a second dialog.
     await page.getByText('Chips', { exact: true }).click();
-    dismissNextDialog(page);
     await page.getByRole('button', { name: 'Delete item' }).click();
+    await page.getByRole('button', { name: 'Keep' }).click();
     await page.getByRole('button', { name: 'Cancel' }).click();
     await expect(page.getByRole('button', { name: 'Check Chips' })).toBeVisible();
 
     await page.getByText('Chips', { exact: true }).click();
-    acceptNextDialog(page);
     await page.getByRole('button', { name: 'Delete item' }).click();
+    await page.getByRole('button', { name: 'Delete', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Check Chips' })).toHaveCount(0);
     await expect.poll(async () => (await api.items()).length).toBe(0);
   });

@@ -9,7 +9,7 @@ import {
 
 /** A recipe card on the Recipes screen, found by its title. */
 const recipeCard = (page, name) =>
-  page.getByRole('link').filter({ has: page.getByRole('heading', { name, exact: true }) });
+  page.getByRole('listitem').filter({ has: page.getByRole('heading', { name, exact: true }) });
 
 test.describe('Recipes', () => {
   test('shows an empty state with no recipes', async ({ page }) => {

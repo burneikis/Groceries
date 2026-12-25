@@ -178,7 +178,7 @@ describe('review', () => {
 
     expect(screen.getByText('Beans')).toBeInTheDocument();
     expect(screen.getByText('Chilli, Curry')).toBeInTheDocument();
-    expect(screen.getByText('3 of 3 items will be added.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add 3 to the list' })).toBeInTheDocument();
   });
 
   it('excludes unticked ingredients on confirm', async () => {
@@ -236,7 +236,7 @@ describe('recurring', () => {
 
     expect(screen.queryByRole('button', { name: 'Next' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Review ingredients' }));
-    expect(screen.getByText('3 of 3 items will be added.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add 3 to the list' })).toBeInTheDocument();
   });
 
   it('offers every recurring item unticked', async () => {
@@ -269,7 +269,7 @@ describe('recurring', () => {
     await user.click(screen.getByRole('button', { name: 'Review ingredients' }));
 
     expect(screen.getByText('Recurring')).toBeInTheDocument();
-    expect(screen.getByText('4 of 4 items will be added.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add 4 to the list' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /^Add \d+ to the list$/ }));
     await waitFor(() => expect(confirmMealPlan).toHaveBeenCalled());
@@ -285,7 +285,7 @@ describe('recurring', () => {
     await user.click(screen.getByRole('button', { name: 'Review ingredients' }));
 
     expect(screen.getByText('Chilli, Curry, Recurring')).toBeInTheDocument();
-    expect(screen.getByText('3 of 3 items will be added.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add 3 to the list' })).toBeInTheDocument();
 
     // Unticking the merged row drops both the ingredients and the recurring item.
     await user.click(screen.getAllByRole('checkbox')[0]);
@@ -303,7 +303,7 @@ describe('recurring', () => {
 
     await user.click(screen.getByRole('button', { name: 'Back' }));
 
-    expect(screen.getByText('Tick the recurring items you need this week.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Recurring items' })).toBeInTheDocument();
   });
 });
 

@@ -63,13 +63,26 @@ export default function GroceryListView() {
     <div className="max-w-lg mx-auto">
       <header className="px-5 pt-[calc(env(safe-area-inset-top,0px)+22px)]">
         <SyncStatus />
-        <p className="font-display text-[32px] leading-[1.1] font-medium tracking-[-0.03em]">
-          {left} {left === 1 ? 'thing' : 'things'} to get,{' '}
-          <span className="text-mute">{checkedCount} in the trolley.</span>
-        </p>
+        {isInitialLoad ? (
+          // Same two lines as the sentence, so nothing moves when it arrives.
+          <div aria-hidden className="flex flex-col justify-center gap-3 h-[70px] animate-shimmer">
+            <span className="h-6 w-4/5 rounded-full bg-soft" />
+            <span className="h-6 w-2/5 rounded-full bg-soft" />
+          </div>
+        ) : (
+          <p className="font-display text-[32px] leading-[1.1] font-medium tracking-[-0.03em]">
+            {left} {left === 1 ? 'thing' : 'things'} to get,{' '}
+            <span className="text-mute">{checkedCount} in the trolley.</span>
+          </p>
+        )}
       </header>
 
-      <AisleBar segments={segments} left={left} docked={scrolled} />
+      {/* While loading, an empty bar holds its place so the add field doesn't move. */}
+      <AisleBar
+        segments={isInitialLoad ? [{ key: 'loading', color: 'var(--line)', total: 1, done: 0 }] : segments}
+        left={left}
+        docked={scrolled}
+      />
 
       <AddItemForm />
 
@@ -85,7 +98,8 @@ export default function GroceryListView() {
       )}
 
       {!isInitialLoad && total === 0 && (
-        <div className="px-5 pt-12 text-center animate-screen-in">
+        // Centred in the space under the add bar.
+        <div className="min-h-[calc(100dvh-330px)] px-5 py-8 flex flex-col items-center justify-center text-center animate-screen-in">
           <h2 className="font-display text-[28px] font-semibold tracking-[-0.02em]">Nothing to get</h2>
           <p className="mt-2 mx-auto max-w-[270px] text-[15px] leading-relaxed text-mute">
             Your list is empty. Add something above, or plan this week&apos;s dinners and fill the

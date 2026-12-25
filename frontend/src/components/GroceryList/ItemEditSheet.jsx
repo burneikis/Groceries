@@ -14,6 +14,8 @@ export default function ItemEditSheet({ item, onClose }) {
   const [description, setDescription] = useState(item.description || '')
   const [categoryId, setCategoryId] = useState(item.category_id || '')
   const [saving, setSaving] = useState(false)
+  // Delete asks again in the sheet itself, not in a second dialog on top.
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
 
   const handleSave = async (e) => {
     e?.preventDefault()
@@ -34,7 +36,6 @@ export default function ItemEditSheet({ item, onClose }) {
   }
 
   const handleDelete = () => {
-    if (!window.confirm(`Delete "${item.name}"?`)) return
     deleteItem(item.id)
     onClose()
   }
@@ -79,37 +80,57 @@ export default function ItemEditSheet({ item, onClose }) {
         <p className="text-xs font-semibold text-mute mt-3.5 mb-1.5">Aisle</p>
         <CategoryChips categories={categories} value={categoryId} onChange={setCategoryId} />
 
-        <div className="flex items-center gap-2 mt-5">
-          <button
-            type="button"
-            onClick={handleDelete}
-            aria-label="Delete item"
-            className="h-12 px-1.5 text-[15px] font-semibold text-danger"
-          >
-            Delete
-          </button>
-          <span className="flex-1" />
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={saving}
-            className="h-12 px-3.5 text-[15px] font-semibold text-mute disabled:opacity-40"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={saving || !name.trim()}
-            className="relative h-12 px-6 rounded-[14px] bg-ink text-bg text-[15px] font-semibold disabled:opacity-40"
-          >
-            <span className={saving ? 'invisible' : ''}>Save</span>
-            {saving && (
-              <span className="absolute inset-0 flex items-center justify-center">
-                <Spinner size={14} />
-              </span>
-            )}
-          </button>
-        </div>
+        {confirmingDelete ? (
+          <div className="flex items-center gap-2 mt-5 animate-fade-in">
+            <p className="flex-1 min-w-0 text-[15px] font-semibold truncate">Delete {item.name}?</p>
+            <button
+              type="button"
+              onClick={() => setConfirmingDelete(false)}
+              className="h-12 px-3.5 text-[15px] font-semibold text-mute"
+            >
+              Keep
+            </button>
+            <button
+              type="button"
+              onClick={handleDelete}
+              className="h-12 px-6 rounded-[14px] bg-danger text-bg text-[15px] font-semibold"
+            >
+              Delete
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 mt-5">
+            <button
+              type="button"
+              onClick={() => setConfirmingDelete(true)}
+              aria-label="Delete item"
+              className="h-12 px-1.5 text-[15px] font-semibold text-danger"
+            >
+              Delete
+            </button>
+            <span className="flex-1" />
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={saving}
+              className="h-12 px-3.5 text-[15px] font-semibold text-mute disabled:opacity-40"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving || !name.trim()}
+              className="relative h-12 px-6 rounded-[14px] bg-ink text-bg text-[15px] font-semibold disabled:opacity-40"
+            >
+              <span className={saving ? 'invisible' : ''}>Save</span>
+              {saving && (
+                <span className="absolute inset-0 flex items-center justify-center">
+                  <Spinner size={14} />
+                </span>
+              )}
+            </button>
+          </div>
+        )}
       </form>
     </Sheet>
   )

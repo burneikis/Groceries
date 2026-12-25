@@ -144,9 +144,7 @@ export default function AddItemForm() {
 
       {trimmed && (
         <div className="flex items-center gap-2 mt-2 text-[13px] text-mute animate-fade-in">
-          <span className="font-semibold text-ink truncate max-w-[45%]">{trimmed}</span>
-          {amount.trim() && <span>· {amount.trim()}</span>}
-          <span>· goes in</span>
+          <span>Goes in</span>
           {/* A native picker sits invisibly over the chip, so a tap opens the
               phone's own list of aisles. */}
           <label className="relative h-[30px] px-2.5 rounded-full flex items-center gap-1.5 shadow-[inset_0_0_0_1px_var(--line)] text-[13px] font-semibold text-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ink">
