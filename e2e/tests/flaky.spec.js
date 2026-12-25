@@ -165,7 +165,7 @@ test.describe('Patchy signal', () => {
 
   test('sends offline changes in order, including ones on items added offline', async ({ page, context, api }) => {
     await page.goto('/');
-    await expect(page.getByText('Your list is empty')).toBeVisible();
+    await expect(page.getByText('0 things to get')).toBeVisible();
 
     await context.setOffline(true);
     await expect(page.getByText('Offline', { exact: true })).toBeVisible();

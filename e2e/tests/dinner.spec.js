@@ -12,13 +12,13 @@ async function seedRegulars(api, names) {
   }
 }
 
-test.describe("What's for dinner? wizard", () => {
+test.describe('Dinner planner wizard', () => {
   test('opens from the Recipes screen and closes back to it', async ({ page }) => {
     await page.goto('/recipes');
-    await page.getByRole('link', { name: "What's for dinner?" }).click();
+    await page.getByRole('link', { name: /^Plan dinners/ }).click();
 
     await expect(page).toHaveURL(/\/dinner$/);
-    await expect(page.getByRole('heading', { name: "What's for dinner?" })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Plan dinners' })).toBeVisible();
     await expect(countButton(page, 4)).toHaveAttribute('aria-pressed', 'true');
 
     await page.getByRole('button', { name: 'Cancel' }).click();
@@ -56,7 +56,7 @@ test.describe("What's for dinner? wizard", () => {
     // Start from the list, as a person would, so the wizard knows what is on it.
     await page.goto('/');
     await nav(page, 'Recipes').click();
-    await page.getByRole('link', { name: "What's for dinner?" }).click();
+    await page.getByRole('link', { name: /^Plan dinners/ }).click();
 
     // Step 1: how many dinners.
     await countButton(page, 3).click();
@@ -82,7 +82,7 @@ test.describe("What's for dinner? wizard", () => {
     await page.getByRole('button', { name: 'Review ingredients' }).click();
 
     // Step 4: review. Same-named ingredients merge into one line.
-    await expect(page.getByText('5 of 5 items will be added.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add 5 to the list' })).toBeVisible();
     const tomatoes = page.getByRole('checkbox', { name: /Tomatoes \(400g \+ 2\)/ });
     await expect(tomatoes).toHaveAccessibleName(/Pasta, Stir fry/);
     await expect(page.getByRole('checkbox', { name: /Milk \(2L\)/ })).toHaveAccessibleName(/Recurring/);
@@ -90,7 +90,7 @@ test.describe("What's for dinner? wizard", () => {
     await expect(lettuce).toHaveAccessibleName(/already on the list/);
 
     await lettuce.uncheck();
-    await expect(page.getByText('4 of 5 items will be added.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add 4 to the list' })).toBeVisible();
     await page.getByRole('button', { name: /^Add \d+ to the list$/ }).click();
 
     // Done.
@@ -157,7 +157,7 @@ test.describe("What's for dinner? wizard", () => {
 
     await expect.poll(() => suggestionTitles(page)).toEqual(['Omelette']);
     await page.getByRole('button', { name: 'Review ingredients' }).click();
-    await expect(page.getByText('1 of 1 items will be added.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add 1 to the list' })).toBeVisible();
 
     // Back from review goes straight to the suggestions.
     await page.getByRole('button', { name: 'Back' }).click();

@@ -17,13 +17,7 @@ export default function RecipeCard({ recipe, index = 0 }) {
   const isOnList = items.some((i) => i.recipe_id === recipe.id)
   const isRegular = Boolean(recipe.is_regular)
 
-  const stop = (e) => {
-    e.preventDefault()
-    e.stopPropagation()
-  }
-
-  const handleAddToList = async (e) => {
-    stop(e)
+  const handleAddToList = async () => {
     setBusy(true)
     try {
       await addRecipeToList(recipe.id)
@@ -36,8 +30,7 @@ export default function RecipeCard({ recipe, index = 0 }) {
     }
   }
 
-  const handleRemoveFromList = async (e) => {
-    stop(e)
+  const handleRemoveFromList = async () => {
     setBusy(true)
     try {
       await removeRecipeFromList(recipe.id)
@@ -48,8 +41,7 @@ export default function RecipeCard({ recipe, index = 0 }) {
     }
   }
 
-  const handleToggleRegular = async (e) => {
-    stop(e)
+  const handleToggleRegular = async () => {
     try {
       await toggleRecipeRegular(recipe.id, !recipe.is_regular)
     } catch (err) {
@@ -58,16 +50,17 @@ export default function RecipeCard({ recipe, index = 0 }) {
   }
 
   return (
-    <Link
-      to={`/recipes/${recipe.id}`}
-      className="flex items-center gap-1 min-h-[66px] border-b border-line animate-rise"
+    // The whole row opens the recipe: the link's ::after covers the row, under
+    // the star and the Add button, which sit beside it rather than inside it.
+    <li
+      className="relative isolate flex items-center gap-1 min-h-[66px] border-b border-line animate-rise"
       style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}
     >
       <button
         onClick={handleToggleRegular}
         aria-label={isRegular ? 'Unmark as regular dinner' : 'Mark as regular dinner'}
         aria-pressed={isRegular}
-        className={`w-11 h-11 -ml-3 flex items-center justify-center flex-none ${
+        className={`relative z-10 w-11 h-11 -ml-3 flex items-center justify-center flex-none ${
           isRegular ? 'text-star' : 'text-mute hover:text-ink'
         }`}
       >
@@ -76,19 +69,19 @@ export default function RecipeCard({ recipe, index = 0 }) {
         </span>
       </button>
 
-      <div className="flex-1 min-w-0 py-2.5">
+      <Link
+        to={`/recipes/${recipe.id}`}
+        className="flex-1 min-w-0 py-2.5 outline-none after:absolute after:-inset-x-2 after:inset-y-0 after:-z-10 after:rounded-xl after:transition-colors hover:after:bg-soft focus-visible:after:shadow-[inset_0_0_0_2px_var(--ink)]"
+      >
         <h3 className="text-[17px] font-semibold truncate">{recipe.name}</h3>
-        <p className="text-[13px] text-mute mt-px truncate">
-          {isRegular ? 'Regular · ' : ''}
-          {lastCookedLabel(recipe.last_planned_at)}
-        </p>
-      </div>
+        <p className="text-[13px] text-mute mt-px truncate">{lastCookedLabel(recipe.last_planned_at)}</p>
+      </Link>
 
       {isOnList ? (
         <button
           onClick={handleRemoveFromList}
           disabled={busy}
-          className="h-9 px-3 rounded-full bg-soft text-[13px] font-semibold flex items-center gap-1.5 flex-none animate-fade-in disabled:opacity-50"
+          className="relative z-10 h-9 px-3 rounded-full bg-soft text-[13px] font-semibold flex items-center gap-1.5 flex-none animate-fade-in disabled:opacity-50"
         >
           {busy ? <Spinner size={12} /> : added ? 'Added!' : 'On list'}
           <CloseIcon size={12} strokeWidth={2.4} />
@@ -98,7 +91,7 @@ export default function RecipeCard({ recipe, index = 0 }) {
         <button
           onClick={handleAddToList}
           disabled={busy}
-          className="relative h-9 min-w-16 px-3.5 rounded-full bg-ink text-bg text-[13px] font-semibold flex-none disabled:opacity-60"
+          className="relative z-10 h-9 min-w-16 px-3.5 rounded-full bg-ink text-bg text-[13px] font-semibold flex-none disabled:opacity-60"
         >
           <span className={busy ? 'invisible' : ''}>{added ? 'Added!' : 'Add'}</span>
           {busy && (
@@ -108,6 +101,6 @@ export default function RecipeCard({ recipe, index = 0 }) {
           )}
         </button>
       )}
-    </Link>
+    </li>
   )
 }

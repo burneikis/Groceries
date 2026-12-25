@@ -48,9 +48,9 @@ test.describe('Settings: recurring items', () => {
   const nameField = (page) => page.getByRole('textbox', { name: 'Recurring item name' });
   const row = (page, name) => page.getByRole('button', { name: new RegExp(`^${name}`) });
 
-  test('shows a hint when there are none', async ({ page }) => {
+  test('explains what they are for', async ({ page }) => {
     await page.goto('/settings');
-    await expect(page.getByText('No recurring items yet')).toBeVisible();
+    await expect(page.getByText('Offered in the dinner planner')).toBeVisible();
   });
 
   test('adds a recurring item with quantity and category', async ({ page, api }) => {

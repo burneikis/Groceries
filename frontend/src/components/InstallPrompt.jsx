@@ -32,10 +32,7 @@ export default function InstallPrompt() {
         height={44}
         className="w-11 h-11 rounded-xl flex-none ring-1 ring-line"
       />
-      <div className="flex-1 min-w-0">
-        <p className="text-[15px] font-semibold">Install Groceries</p>
-        <p className="text-xs text-mute">Add it to your home screen</p>
-      </div>
+      <p className="flex-1 min-w-0 text-[15px] font-semibold">Install Groceries</p>
       <button
         onClick={() => setDismissed(true)}
         className="h-9 px-2 text-sm font-semibold text-mute hover:text-ink"

@@ -11,7 +11,7 @@ import {
 test.describe('Grocery list', () => {
   test('shows an empty state when there is nothing on the list', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByText('Your list is empty')).toBeVisible();
+    await expect(page.getByText('0 things to get')).toBeVisible();
   });
 
   test('adds an item with the Add button', async ({ page, api }) => {
@@ -25,7 +25,7 @@ test.describe('Grocery list', () => {
 
     await expect(page.getByRole('button', { name: 'Check Bananas' })).toBeVisible();
     await expect(name).toHaveValue('');
-    await expect(page.getByText('Your list is empty')).toHaveCount(0);
+    await expect(page.getByText('0 things to get')).toHaveCount(0);
     expect((await api.items()).map((i) => i.name)).toEqual(['Bananas']);
   });
 
@@ -164,15 +164,16 @@ test.describe('Grocery list', () => {
     await page.goto('/');
 
     // Delete lives in the item's edit sheet.
+    // It asks again inside the sheet, not in a second dialog.
     await page.getByText('Chips', { exact: true }).click();
-    dismissNextDialog(page);
     await page.getByRole('button', { name: 'Delete item' }).click();
+    await page.getByRole('button', { name: 'Keep' }).click();
     await page.getByRole('button', { name: 'Cancel' }).click();
     await expect(page.getByRole('button', { name: 'Check Chips' })).toBeVisible();
 
     await page.getByText('Chips', { exact: true }).click();
-    acceptNextDialog(page);
     await page.getByRole('button', { name: 'Delete item' }).click();
+    await page.getByRole('button', { name: 'Delete', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Check Chips' })).toHaveCount(0);
     await expect.poll(async () => (await api.items()).length).toBe(0);
   });
