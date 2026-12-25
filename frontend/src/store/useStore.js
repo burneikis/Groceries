@@ -5,6 +5,7 @@ import {
   itemsApi,
   mealPlanApi,
   recipesApi,
+  recipeImportsApi,
   recurringApi,
 } from '../services/api';
 import * as db from '../services/db';
@@ -296,6 +297,8 @@ const useStore = create((set, get) => {
     items: [],
     recipes: [],
     recurringItems: [],
+    /** Recipes sent from the share sheet, waiting to be reviewed. Online only. */
+    recipeImports: [],
     loading: { categories: false, items: false, recipes: false, recurringItems: false },
     error: null,
     isOnline: navigator.onLine,
@@ -491,6 +494,14 @@ const useStore = create((set, get) => {
         'recipe-deleted': async () => {
           set((s) => ({ recipes: s.recipes.filter((r) => r.id !== data.id) }));
           await db.deleteRecipeLocal(data.id);
+        },
+        'recipe-import-added': () => {
+          set((s) => ({
+            recipeImports: [...s.recipeImports.filter((r) => r.id !== data.id), data],
+          }));
+        },
+        'recipe-import-removed': () => {
+          set((s) => ({ recipeImports: s.recipeImports.filter((r) => r.id !== data.id) }));
         },
         'recurring-created': () => putRecurring(data),
         'recurring-updated': () => putRecurring(data),
@@ -747,6 +758,26 @@ const useStore = create((set, get) => {
     // --- Recipes -----------------------------------------------------------
 
     fetchRecipes: () => fetchCollection('recipes', recipesApi.getAll, db.saveRecipes, db.getRecipes),
+
+    /** Waiting share-sheet imports. Offline, the last list stays as it was. */
+    fetchRecipeImports: async () => {
+      try {
+        set({ recipeImports: (await recipeImportsApi.getAll()) ?? [] });
+      } catch {
+        // Not worth an error: the banner simply doesn't change.
+      }
+    },
+
+    /** Throw away a waiting import without saving it. */
+    discardRecipeImport: async (id) => {
+      const before = get().recipeImports;
+      set({ recipeImports: before.filter((r) => r.id !== id) });
+      try {
+        await recipeImportsApi.remove(id);
+      } catch (error) {
+        if (!(error?.status === 404)) set({ recipeImports: before, error: 'Could not remove that import. Try again.' });
+      }
+    },
 
     createRecipe: (recipe) => {
       const tempId = createTempId();

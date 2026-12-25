@@ -139,6 +139,31 @@ describe('migrations', () => {
     expect(() => db.prepare('SELECT * FROM recipe_plan_history').all()).not.toThrow();
   });
 
+  it('adds the recipe import columns to a recipes table from before them', () => {
+    const path = dbFile();
+    const legacy = new Database(path);
+    legacy.exec(`
+      CREATE TABLE recipes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        is_regular BOOLEAN DEFAULT 0,
+        last_planned_at DATETIME,
+        plan_count INTEGER DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+    legacy.prepare("INSERT INTO recipes (name) VALUES ('Legacy recipe')").run();
+    legacy.pragma('user_version = 3');
+    legacy.close();
+
+    const db = initializeDatabase(path);
+    const columns = db.pragma('table_info(recipes)').map((c) => c.name);
+
+    expect(columns).toEqual(expect.arrayContaining(['source_url', 'servings']));
+    expect(db.prepare('SELECT name, source_url FROM recipes').get()).toEqual({ name: 'Legacy recipe', source_url: null });
+    expect(() => db.prepare('SELECT * FROM recipe_imports').all()).not.toThrow();
+  });
+
   it('tolerates a database that already has the columns but no user_version', () => {
     const path = dbFile();
     initializeDatabase(path);

@@ -3,10 +3,13 @@ import { Link, useNavigate } from 'react-router-dom'
 import useStore from '../../store/useStore'
 import RecipeCard from './RecipeCard'
 import LoadingSpinner from '../LoadingSpinner'
-import { ArrowIcon, PlusIcon } from '../Icons'
+import { ArrowIcon, CloseIcon, PlusIcon } from '../Icons'
+import { editorDraftFromPreview, siteName } from '../../utils/recipeImport'
 
 export default function RecipesView() {
-  const { recipes, loading, fetchRecipes, fetchItems } = useStore()
+  const {
+    recipes, loading, fetchRecipes, fetchItems, recipeImports, fetchRecipeImports, discardRecipeImport,
+  } = useStore()
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -27,7 +30,18 @@ export default function RecipesView() {
     fetchRecipes()
     // The list tells each card whether its recipe is already on it.
     fetchItems()
-  }, [fetchRecipes, fetchItems])
+    fetchRecipeImports()
+  }, [fetchRecipes, fetchItems, fetchRecipeImports])
+
+  const review = (entry) => {
+    sessionStorage.setItem('recipe_draft_new', JSON.stringify(editorDraftFromPreview(entry, { importId: entry.id })))
+    navigate('/recipes/new')
+  }
+
+  const discard = (entry) => {
+    if (!window.confirm(`Throw away "${entry.name}" without saving it?`)) return
+    discardRecipeImport(entry.id)
+  }
 
   const isInitialLoad = loading.recipes && recipes.length === 0
 
@@ -47,6 +61,41 @@ export default function RecipesView() {
       <h1 className="mt-0.5 font-display text-[44px] leading-none font-semibold tracking-[-0.04em]">
         Recipes
       </h1>
+
+      {recipeImports.length > 0 && (
+        <section aria-label="Recipes to review" className="mt-4 p-3.5 rounded-[20px] bg-soft">
+          <h2 className="text-xs font-semibold tracking-[0.08em] uppercase text-mute">
+            {recipeImports.length === 1 ? '1 recipe to review' : `${recipeImports.length} recipes to review`}
+          </h2>
+          <div className="flex flex-col mt-1">
+            {recipeImports.map((entry) => (
+              <div key={entry.id} className="flex items-center gap-2 min-h-12">
+                <span className="flex-1 min-w-0">
+                  <span className="block text-[15px] font-semibold truncate">{entry.name}</span>
+                  {entry.draft?.source_url && (
+                    <span className="block text-xs text-mute truncate">from {siteName(entry.draft.source_url)}</span>
+                  )}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => review(entry)}
+                  className="press h-9 px-4 rounded-full bg-ink text-bg text-sm font-semibold"
+                >
+                  Review
+                </button>
+                <button
+                  type="button"
+                  onClick={() => discard(entry)}
+                  aria-label={`Throw away ${entry.name}`}
+                  className="w-9 h-9 flex items-center justify-center text-mute hover:text-danger"
+                >
+                  <CloseIcon />
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <Link
         to="/dinner"

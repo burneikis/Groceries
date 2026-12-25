@@ -6,6 +6,7 @@ import cors from 'cors';
 import categoriesRouter from './routes/categories.js';
 import itemsRouter from './routes/items.js';
 import recipesRouter from './routes/recipes.js';
+import recipeImportsRouter from './routes/recipeImports.js';
 import mealplanRouter from './routes/mealplan.js';
 import recurringRouter from './routes/recurring.js';
 import eventsRouter from './routes/events.js';
@@ -51,6 +52,7 @@ export function createApp({ logRequests = true, publicPath } = {}) {
   app.use('/api/categories', categoriesRouter);
   app.use('/api/items', itemsRouter);
   app.use('/api/recipes', recipesRouter);
+  app.use('/api/recipe-imports', recipeImportsRouter);
   app.use('/api/mealplan', mealplanRouter);
   app.use('/api/recurring', recurringRouter);
   app.use('/api/events', eventsRouter);
