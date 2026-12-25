@@ -30,6 +30,8 @@ CREATE TABLE IF NOT EXISTS recipes (
   is_regular BOOLEAN DEFAULT 0,
   last_planned_at DATETIME,
   plan_count INTEGER DEFAULT 0,
+  source_url TEXT,
+  servings INTEGER,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -65,6 +67,16 @@ CREATE TABLE IF NOT EXISTS recurring_items (
   category_id INTEGER,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (category_id) REFERENCES categories(id)
+);
+
+-- Recipes sent from the iPhone share sheet (a Shortcut), waiting to be
+-- reviewed in the app. `payload` is the import preview as JSON.
+CREATE TABLE IF NOT EXISTS recipe_imports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  url TEXT,
+  name TEXT,
+  payload TEXT NOT NULL,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
 -- Category learning - remembers user's category assignments

@@ -454,3 +454,47 @@ describe('resolveOne', () => {
     expect(resolveOne(records, 'oat', 'item').id).toBe(3);
   });
 });
+
+describe('recipe import', () => {
+  const text = '2 tbsp olive oil\n3 garlic cloves, finely chopped\n1 x 400g can chickpeas\n2 eggs';
+
+  it('shows what it read and saves nothing without --yes', async () => {
+    const { code, out } = await cliWith({ stdinIsTTY: false, readStdin: async () => text }, 'recipe', 'import', '-', '--name', 'Test');
+    expect(code).toBe(0);
+    expect(out).toContain('Garlic  3 cloves  (finely chopped)');
+    expect(out).toContain('Left out: Olive oil');
+    expect(out).toContain('Nothing saved');
+    expect(await json('recipes')).toEqual([]);
+  });
+
+  it('saves with --yes, with notes kept', async () => {
+    const { code, out } = await cliWith({ stdinIsTTY: false, readStdin: async () => text }, 'recipe', 'import', '-', '--name', 'Chickpeas', '--yes');
+    expect(code).toBe(0);
+    expect(out).toContain('Saved recipe');
+    const [recipe] = await json('recipes');
+    const full = await json('recipe', 'show', String(recipe.id));
+    expect(full.ingredients.map((i) => [i.name, i.amount, i.description])).toEqual([
+      ['Garlic', '3 cloves', 'finely chopped'],
+      ['Chickpeas', '1 × 400 g can', null],
+      ['Eggs', '2', null],
+    ]);
+  });
+
+  it('keeps staples when asked', async () => {
+    await cliWith({ stdinIsTTY: false, readStdin: async () => text }, 'recipe', 'import', '-', '--name', 'X', '--yes', '--keep-staples');
+    const [recipe] = await json('recipes');
+    expect((await json('recipe', 'show', String(recipe.id))).ingredients.map((i) => i.name)).toContain('Olive oil');
+  });
+
+  it('needs a name before saving pasted text', async () => {
+    const { code, err } = await cliWith({ stdinIsTTY: false, readStdin: async () => text }, 'recipe', 'import', '-', '--yes');
+    expect(code).not.toBe(0);
+    expect(err).toContain('--name');
+  });
+
+  it('explains a link it cannot use', async () => {
+    const { code, err } = await cli('recipe', 'import', 'ftp://example.com/x');
+    expect(code).not.toBe(0);
+    expect(err).toContain("doesn't look like a web link");
+  });
+});

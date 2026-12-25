@@ -64,6 +64,11 @@ const MIGRATIONS = [
   (database) => {
     database.exec('ALTER TABLE items ADD COLUMN is_recurring BOOLEAN DEFAULT 0');
   },
+  // Recipe import: where a recipe came from and how many it serves.
+  (database) => {
+    database.exec('ALTER TABLE recipes ADD COLUMN source_url TEXT');
+    database.exec('ALTER TABLE recipes ADD COLUMN servings INTEGER');
+  },
 ];
 
 /**

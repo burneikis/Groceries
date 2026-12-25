@@ -7,6 +7,7 @@ A full-stack Progressive Web App for managing shared grocery lists with offline 
 - **Shared Grocery Lists**: Manage items across devices with real-time sync
 - **Smart Categorization**: Learns from your usage to auto-categorize items
 - **Recipe Management**: Store recipes and add ingredients to your list in one tap
+- **Recipe Import**: Paste a recipe link (or the ingredient text) and the editor opens filled in: names, amounts, notes, servings and guessed aisles, ready to review before saving. On iPhone, a Shortcut adds it to Safari's share sheet ([setup](docs/recipe-import-shortcut.md))
 - **"What's for dinner?" Wizard**: Weekly dinner plan drawn from your regular recipes, favouring ones you have not cooked recently
 - **Recurring Items**: Configure regulars like milk and bread in Settings; the dinner wizard offers them as a tick list and marks them "recurring" on the list
 - **Offline First**: Works without internet connection using IndexedDB
@@ -113,6 +114,9 @@ groceries dinners plan pancakes tacos --skip eggs --recurring milk
 groceries recipe to-list pancakes --json
 groceries recipe edit pancakes -i "flour=3 cups" -i "milk=300ml@dairy" --remove-ingredient sugar
 groceries categories move bakery 1
+groceries recipe import https://example.com/chicken-laksa        # shows what it read
+groceries recipe import https://example.com/chicken-laksa --yes  # saves it
+pbpaste | groceries recipe import - --name "Laksa" --yes        # from copied text
 ```
 
 ### Backup and restore
@@ -253,6 +257,12 @@ Groceries/
 - `PATCH /api/recipes/:id/regular` - Mark/unmark a recipe as a weekly regular
 - `POST /api/recipes/:id/add-to-list` - Add all recipe ingredients to grocery list
 - `DELETE /api/recipes/:id/remove-from-list` - Remove a recipe's items from the list
+- `POST /api/recipes/import/preview` - Read a recipe from `{ url }` or `{ text, name }` and return a draft for review; saves nothing. Failures are 422 with a `code` (`blocked`, `no_recipe`, `timeout`, `private_address`, ...)
+
+### Recipe imports waiting for review (iPhone share sheet)
+- `GET /api/recipe-imports` - Imports sent by the Shortcut, oldest first
+- `POST /api/recipe-imports` - `{ url, title?, ld_json?, text? }`; see [the Shortcut setup](docs/recipe-import-shortcut.md)
+- `DELETE /api/recipe-imports/:id` - Remove one once it is saved or thrown away
 
 ### Meal plan
 - `GET /api/mealplan/suggestions?count=4` - Suggested dinners plus the full pool of regulars
@@ -295,6 +305,9 @@ NODE_ENV=development
 BACKUP_DIR=./data/backups
 BACKUP_INTERVAL_HOURS=24
 BACKUP_KEEP=14
+# Test only: lets recipe import fetch pages on this machine or network.
+# Leave unset in real use, so a pasted link can't reach your router or other services.
+# RECIPE_IMPORT_ALLOW_PRIVATE=true
 ```
 
 ### Frontend
@@ -321,6 +334,8 @@ The system learns from your behavior to automatically categorize items:
 - Next time you add the same item, it's automatically assigned to the previously used category
 - Usage count is tracked to prioritize frequently used mappings
 - Works across all items to build your personal categorization preferences
+- Picking an aisle for a recipe ingredient teaches it too
+- Imported recipes use the same history, also for wordier names ("red onion" takes onion's aisle), then fall back to a built-in word list for the default aisle names; guesses show an outlined aisle dot until you confirm them
 
 ## Database
 

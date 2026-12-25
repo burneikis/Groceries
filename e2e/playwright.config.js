@@ -51,6 +51,8 @@ export default defineConfig({
         E2E_RESET: 'true',
         BACKUP_INTERVAL_HOURS: '0', // no backups of the throwaway test database
         NODE_ENV: 'test',
+        // The import tests serve their recipe pages from this machine.
+        RECIPE_IMPORT_ALLOW_PRIVATE: 'true',
       },
       stdout: 'ignore',
       stderr: 'pipe',

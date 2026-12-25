@@ -32,10 +32,12 @@ export class NetworkError extends Error {
 
 /** The server responded, but with an error status. */
 export class ApiError extends Error {
-  constructor(status, message) {
+  constructor(status, message, data = null) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    /** The error body, e.g. `{ code }` from a recipe import. */
+    this.data = data;
   }
 
   /** 4xx responses will never succeed on replay, so queued entries can be dropped. */
@@ -91,7 +93,7 @@ async function request(path, { headers, timeout = REQUEST_TIMEOUT_MS, ...options
   }
 
   if (!res.ok) {
-    throw new ApiError(res.status, data?.error || `Request failed: ${res.status}`);
+    throw new ApiError(res.status, data?.error || `Request failed: ${res.status}`, data);
   }
 
   return data;
@@ -179,6 +181,25 @@ export const recipesApi = {
   setRegular: (id, isRegular, changeId) => request(`/recipes/${id}/regular`, {
     method: 'PATCH',
     body: JSON.stringify({ is_regular: isRegular, changeId }),
+  }),
+  /**
+   * Read a recipe from a link (`{ url }`) or pasted text (`{ text, name }`)
+   * without saving it. The server fetches the page, so this waits longer
+   * than other requests.
+   */
+  previewImport: (body) => request('/recipes/import/preview', {
+    method: 'POST',
+    body: JSON.stringify(body),
+    timeout: 25000,
+  }),
+};
+
+// Recipes sent from the iPhone share sheet, waiting to be reviewed
+export const recipeImportsApi = {
+  getAll: () => request('/recipe-imports'),
+  remove: (id, changeId) => request(`/recipe-imports/${id}`, {
+    method: 'DELETE',
+    body: JSON.stringify({ changeId }),
   }),
 };
 
