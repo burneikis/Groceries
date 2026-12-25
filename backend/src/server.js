@@ -1,8 +1,9 @@
 import dotenv from 'dotenv';
 import { createApp } from './app.js';
-import { initializeDatabase, closeDatabase } from './db/database.js';
+import { initializeDatabase, closeDatabase, getDatabase } from './db/database.js';
 import { seedCategories } from './db/seed.js';
 import { pruneProcessedChanges } from './services/idempotency.js';
+import { backupConfig, startBackupSchedule } from './services/backup.js';
 
 dotenv.config();
 
@@ -18,7 +19,9 @@ try {
   process.exit(1);
 }
 
-const app = createApp();
+const backup = backupConfig(process.env, DATABASE_PATH);
+const app = createApp({ backup });
+const stopBackups = startBackupSchedule(getDatabase, backup);
 
 const server = app.listen(PORT, () => {
   console.log('Grocery App API server listening');
@@ -29,6 +32,7 @@ const server = app.listen(PORT, () => {
 
 const gracefulShutdown = () => {
   console.log('\nReceived shutdown signal, closing server...');
+  stopBackups();
   server.close(() => {
     console.log('Server closed');
     closeDatabase();
