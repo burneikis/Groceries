@@ -5,7 +5,7 @@ import { Spinner } from '../LoadingSpinner'
 import { CheckIcon, CloseIcon } from '../Icons'
 import { sortRecurring } from '../../utils/recurring'
 import { normalizeName } from '../../utils/names'
-import { NO_AISLE_LABEL, aisleHue } from '../../utils/aisles'
+import { AISLE_HUES, NO_AISLE_LABEL, aisleHue } from '../../utils/aisles'
 import {
   DRAFT_KEY,
   buildReviewList,
@@ -224,9 +224,12 @@ export default function MealPlanWizard() {
       {step === 'intro' && (
         <div key="intro" className="animate-screen-in">
           <h1 className="mt-[22px] font-display text-[40px] leading-[1.02] font-semibold tracking-[-0.04em]">
-            Plan dinners
+            What&apos;s for dinner?
           </h1>
-          <p className="mt-2.5 text-base leading-relaxed text-mute">From your regular recipes.</p>
+          <p className="mt-2.5 text-base leading-relaxed text-mute">
+            Plan this week&apos;s dinners from your regular recipes, then add every ingredient to
+            the list in one go.
+          </p>
           <h2 className="mt-[30px] mb-2.5 text-xs font-semibold tracking-[0.08em] uppercase text-mute">
             How many dinners?
           </h2>
@@ -291,6 +294,11 @@ export default function MealPlanWizard() {
                   className="flex items-center gap-3 py-2.5 pl-3.5 pr-1 rounded-2xl bg-soft animate-rise"
                   style={{ animationDelay: `${index * 60}ms` }}
                 >
+                  <span
+                    aria-hidden
+                    className="w-2 h-8 rounded-full flex-none"
+                    style={{ background: AISLE_HUES[(recipe.id + 2) % AISLE_HUES.length] }}
+                  />
                   <div className="flex-1 min-w-0">
                     <h3 className="text-base font-semibold truncate">{recipe.name}</h3>
                     <p className="text-xs text-mute mt-px">

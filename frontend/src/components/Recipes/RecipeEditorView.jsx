@@ -409,6 +409,15 @@ export default function RecipeEditorView() {
         </button>
       </div>
 
+      {ingredients.length === 0 && (
+        <button
+          onClick={addIngredient}
+          className="w-full h-16 mt-1.5 rounded-[14px] border-[1.5px] border-dashed border-box text-[15px] font-semibold text-mute hover:text-ink"
+        >
+          Add your first ingredient
+        </button>
+      )}
+
       <div className="flex flex-col gap-2 mt-1.5">
         {ingredients.map((ing, index) => {
           const hue = ing.category_id ? aisleHue(ing.category_id) : 'var(--box)'

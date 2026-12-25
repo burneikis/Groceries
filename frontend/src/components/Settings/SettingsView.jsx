@@ -19,8 +19,7 @@ export default function SettingsView() {
   }, [fetchCategories, fetchRecurringItems, fetchItems])
 
   return (
-    <div className="max-w-lg mx-auto px-5 pt-[calc(env(safe-area-inset-top,0px)+14px)]">
-      <div className="h-11" />
+    <div className="max-w-lg mx-auto px-5 pt-[calc(env(safe-area-inset-top,0px)+22px)]">
       <h1 className="font-display text-[44px] leading-none font-semibold tracking-[-0.04em]">Settings</h1>
 
       <section>

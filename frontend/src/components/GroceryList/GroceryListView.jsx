@@ -98,11 +98,16 @@ export default function GroceryListView() {
       )}
 
       {!isInitialLoad && total === 0 && (
-        // The header already says there is nothing to get.
-        <div className="px-5 pt-8 text-center animate-screen-in">
+        // Centred in the space under the add bar.
+        <div className="min-h-[calc(100dvh-330px)] px-5 py-8 flex flex-col items-center justify-center text-center animate-screen-in">
+          <h2 className="font-display text-[28px] font-semibold tracking-[-0.02em]">Nothing to get</h2>
+          <p className="mt-2 mx-auto max-w-[270px] text-[15px] leading-relaxed text-mute">
+            Your list is empty. Add something above, or plan this week&apos;s dinners and fill the
+            list in one go.
+          </p>
           <Link
             to="/dinner"
-            className="press inline-flex items-center h-11 px-[18px] rounded-full bg-ink text-bg text-[15px] font-semibold"
+            className="press inline-flex items-center mt-[18px] h-11 px-[18px] rounded-full bg-ink text-bg text-[15px] font-semibold"
           >
             Plan dinners
           </Link>

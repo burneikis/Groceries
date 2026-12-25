@@ -29,7 +29,7 @@ test.describe('Recipes', () => {
     await page.getByRole('textbox', { name: 'Recipe name' }).fill('Spaghetti bolognese');
     await expect(save).toBeEnabled();
 
-    await page.getByRole('button', { name: 'Add ingredient' }).click();
+    await page.getByRole('button', { name: 'Add your first ingredient' }).click();
     await page.getByRole('textbox', { name: 'Ingredient name' }).fill('Mince');
     await page.getByRole('textbox', { name: 'Ingredient quantity' }).fill('500g');
     await page
@@ -57,7 +57,7 @@ test.describe('Recipes', () => {
     const dairyId = await api.categoryId('Dairy & Eggs');
 
     await page.goto('/recipes/new');
-    await page.getByRole('button', { name: 'Add ingredient' }).click();
+    await page.getByRole('button', { name: 'Add your first ingredient' }).click();
     await page.getByRole('textbox', { name: 'Ingredient name' }).fill('Butter');
     await page.getByRole('textbox', { name: 'Ingredient quantity' }).click(); // blur the name
 
@@ -68,12 +68,12 @@ test.describe('Recipes', () => {
 
   test('removes an ingredient while editing', async ({ page }) => {
     await page.goto('/recipes/new');
-    await page.getByRole('button', { name: 'Add ingredient' }).click();
+    await page.getByRole('button', { name: 'Add your first ingredient' }).click();
     await page.getByRole('textbox', { name: 'Ingredient name' }).fill('Salt');
     await page.getByRole('button', { name: 'Remove ingredient' }).click();
 
     await expect(page.getByRole('textbox', { name: 'Ingredient name' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Add ingredient' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add your first ingredient' })).toBeVisible();
   });
 
   test('edits an existing recipe', async ({ page, api }) => {
@@ -193,7 +193,7 @@ test.describe('Recipes', () => {
     await expect.poll(async () => (await api.items()).length).toBe(0);
 
     await nav(page, 'List').click();
-    await expect(page.getByText('0 things to get')).toBeVisible();
+    await expect(page.getByText('Your list is empty')).toBeVisible();
   });
 
   test('deletes a recipe from its editor after confirming', async ({ page, api }) => {

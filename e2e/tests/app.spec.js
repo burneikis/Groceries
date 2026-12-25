@@ -77,7 +77,7 @@ test.describe('Shared list across devices', () => {
     try {
       await page.goto('/');
       await otherPage.goto('/');
-      await expect(otherPage.getByText('0 things to get')).toBeVisible();
+      await expect(otherPage.getByText('Your list is empty')).toBeVisible();
       // Give the second phone's live connection a moment to open.
       await otherPage.waitForTimeout(500);
 
@@ -129,7 +129,7 @@ test.describe('Offline', () => {
 test.describe('Sync status', () => {
   test('shows the connection at the top of the list only when it matters', async ({ page, context }) => {
     await page.goto('/');
-    await expect(page.getByText('0 things to get')).toBeVisible();
+    await expect(page.getByText('Your list is empty')).toBeVisible();
 
     // In sync: no status, and no date either.
     await expect(syncStatus(page)).toHaveCount(0);

@@ -12,13 +12,13 @@ async function seedRegulars(api, names) {
   }
 }
 
-test.describe('Dinner planner wizard', () => {
+test.describe("What's for dinner? wizard", () => {
   test('opens from the Recipes screen and closes back to it', async ({ page }) => {
     await page.goto('/recipes');
-    await page.getByRole('link', { name: /^Plan dinners/ }).click();
+    await page.getByRole('link', { name: "What's for dinner?" }).click();
 
     await expect(page).toHaveURL(/\/dinner$/);
-    await expect(page.getByRole('heading', { name: 'Plan dinners' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: "What's for dinner?" })).toBeVisible();
     await expect(countButton(page, 4)).toHaveAttribute('aria-pressed', 'true');
 
     await page.getByRole('button', { name: 'Cancel' }).click();
@@ -56,7 +56,7 @@ test.describe('Dinner planner wizard', () => {
     // Start from the list, as a person would, so the wizard knows what is on it.
     await page.goto('/');
     await nav(page, 'Recipes').click();
-    await page.getByRole('link', { name: /^Plan dinners/ }).click();
+    await page.getByRole('link', { name: "What's for dinner?" }).click();
 
     // Step 1: how many dinners.
     await countButton(page, 3).click();

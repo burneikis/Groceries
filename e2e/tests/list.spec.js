@@ -11,7 +11,7 @@ import {
 test.describe('Grocery list', () => {
   test('shows an empty state when there is nothing on the list', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByText('0 things to get')).toBeVisible();
+    await expect(page.getByText('Your list is empty')).toBeVisible();
   });
 
   test('adds an item with the Add button', async ({ page, api }) => {
@@ -25,7 +25,7 @@ test.describe('Grocery list', () => {
 
     await expect(page.getByRole('button', { name: 'Check Bananas' })).toBeVisible();
     await expect(name).toHaveValue('');
-    await expect(page.getByText('0 things to get')).toHaveCount(0);
+    await expect(page.getByText('Your list is empty')).toHaveCount(0);
     expect((await api.items()).map((i) => i.name)).toEqual(['Bananas']);
   });
 
