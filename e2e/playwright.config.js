@@ -50,6 +50,8 @@ export default defineConfig({
         DATABASE_PATH: join(here, '.tmp', 'e2e.db'),
         E2E_RESET: 'true',
         NODE_ENV: 'test',
+        // The import tests serve their recipe pages from this machine.
+        RECIPE_IMPORT_ALLOW_PRIVATE: 'true',
       },
       stdout: 'ignore',
       stderr: 'pipe',

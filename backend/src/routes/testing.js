@@ -21,6 +21,7 @@ router.post('/reset', (req, res) => {
       'item_category_mappings',
       'categories',
       'processed_changes',
+      'recipe_imports',
     ]) {
       db.prepare(`DELETE FROM ${table}`).run();
     }

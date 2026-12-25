@@ -37,6 +37,11 @@ Recipes
   recipe to-list <recipe>             Add a recipe's ingredients to the list
   recipe off-list <recipe>            Remove a recipe's items from the list
   recipe regular <recipe> [on|off]    Mark or unmark a weekly regular
+  recipe import <link | -> [--yes] [--name N] [--keep-staples] [--regular]
+                                      Read a recipe from a web page (or ingredient text
+                                      piped in with -) and show what would be saved;
+                                      --yes saves it. Salt, pepper, oil and water are
+                                      left out unless --keep-staples.
 
   An ingredient is "name", "name=amount", "name@category" or "name=amount@category".
 
@@ -90,6 +95,8 @@ const OPTIONS = {
   ingredient: { type: 'string', short: 'i', multiple: true },
   recurring: { type: 'string', multiple: true },
   skip: { type: 'string', multiple: true },
+  yes: { type: 'boolean', short: 'y' },
+  'keep-staples': { type: 'boolean' },
 };
 
 /** A mistake in how the CLI was called or what it was asked to find. */
@@ -320,7 +327,7 @@ async function dispatch({ command, args, opts, api, print, io, out, err }) {
     }
 
     case 'recipe':
-      return recipeCommand({ args, opts, api, print });
+      return recipeCommand({ args, opts, api, print, io });
 
     case 'dinners':
       return dinnersCommand({ args, opts, api, print });
@@ -337,9 +344,61 @@ async function findRecipe(api, query) {
   return resolveOne(await api.get('/recipes'), query, 'recipe');
 }
 
-async function recipeCommand({ args, opts, api, print }) {
+function formatPreview(preview, categories) {
+  const { draft } = preview;
+  const aisle = (id) => categories.find((c) => c.id === id)?.name ?? 'idk';
+  const lines = [`${draft.name || '(no name)'}${draft.servings ? `  serves ${draft.servings}` : ''}`];
+  if (draft.source_url) lines.push(`  from ${draft.source_url}`);
+  for (const ing of draft.ingredients) {
+    const amount = ing.amount ? `  ${ing.amount}` : '';
+    const note = ing.description ? `  (${ing.description})` : '';
+    const guess = ing.aisle_source === 'guess' ? '?' : '';
+    lines.push(`  ${ing.unsure ? '!' : ' '} ${ing.name}${amount}${note}  [${aisle(ing.category_id)}${guess}]`);
+  }
+  if (draft.left_out.length) lines.push(`  Left out: ${draft.left_out.map((i) => i.name).join(', ')}`);
+  if (preview.choices?.length) lines.push(`  This page has ${preview.choices.length} recipes; the first was read.`);
+  if (preview.duplicate) lines.push(`  Already imported as "${preview.duplicate.name}" [id ${preview.duplicate.id}]`);
+  else if (preview.same_name) lines.push(`  You already have a recipe called "${preview.same_name.name}" [id ${preview.same_name.id}]`);
+  return lines.join('\n');
+}
+
+async function importRecipe({ rest, opts, api, print, io }) {
+  needArgs(rest, 1, 'recipe import <link | -> [--yes]');
+  let body;
+  if (rest[0] === '-') {
+    const isTTY = io.stdinIsTTY ?? process.stdin.isTTY;
+    if (isTTY) throw new UsageError('Pipe the ingredient list in: pbpaste | groceries recipe import -');
+    body = { text: await (io.readStdin ?? readAllStdin)(), name: opts.name ?? '' };
+  } else {
+    body = { url: rest[0] };
+  }
+  const [preview, categories] = await Promise.all([api.post('/recipes/import/preview', body), api.get('/categories')]);
+  const draft = { ...preview.draft };
+  if (opts.name) draft.name = opts.name;
+  if (opts['keep-staples']) draft.ingredients = [...draft.ingredients, ...draft.left_out];
+
+  const text = formatPreview({ ...preview, draft: { ...draft, left_out: opts['keep-staples'] ? [] : draft.left_out } }, categories);
+  if (!opts.yes) return print(preview, `${text}\n\nNothing saved. Run again with --yes to save it.`);
+  if (!draft.name?.trim()) throw new UsageError('This recipe has no name; give one with --name');
+
+  const recipe = await api.post('/recipes', {
+    name: draft.name,
+    source_url: draft.source_url,
+    servings: draft.servings,
+    is_regular: Boolean(opts.regular),
+    ingredients: draft.ingredients.map(({ name, amount, description, category_id }, position) => ({
+      name, amount, description, category_id, position,
+    })),
+  });
+  return print(recipe, `Saved recipe\n${formatRecipe(recipe)}`);
+}
+
+async function recipeCommand({ args, opts, api, print, io }) {
   const [sub, ...rest] = args;
   switch (sub) {
+    case 'import':
+      return importRecipe({ rest, opts, api, print, io });
+
     case 'show': {
       needArgs(rest, 1, 'recipe show <recipe>');
       const recipe = await api.get(`/recipes/${(await findRecipe(api, rest[0])).id}`);

@@ -736,6 +736,13 @@ describe('remote change handling', () => {
 
     await state().handleRemoteChange({ type: 'recipe-deleted', data: { id: 1 } });
     expect(state().recipes).toHaveLength(0);
+
+    await state().handleRemoteChange({ type: 'recipe-import-added', data: { id: 4, name: 'Laksa' } });
+    await state().handleRemoteChange({ type: 'recipe-import-added', data: { id: 4, name: 'Laksa' } });
+    expect(state().recipeImports).toEqual([{ id: 4, name: 'Laksa' }]);
+
+    await state().handleRemoteChange({ type: 'recipe-import-removed', data: { id: 4 } });
+    expect(state().recipeImports).toEqual([]);
   });
 
   it('warns about an unrecognized event type without throwing', async () => {

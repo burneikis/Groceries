@@ -1,12 +1,13 @@
 import express from 'express';
 import { getDatabase } from '../db/database.js';
 import { SELECT_RECIPE_INGREDIENTS } from '../db/queries.js';
-import { getSuggestedCategory } from '../services/categorization.js';
+import { getSuggestedCategory, learnCategoryMapping } from '../services/categorization.js';
 import { propagateCategory } from '../services/categorySync.js';
 import { insertRecipeItems, loadItems, stampPlanned } from '../services/mealplan.js';
 import eventEmitter from '../services/events.js';
 import { emitRecurringUpdates } from '../services/recurring.js';
-import { badRequest, handler, notFound } from '../utils/http.js';
+import { ImportError, previewFromText, previewFromUrl } from '../services/recipeImport/index.js';
+import { ApiError, badRequest, handler, notFound } from '../utils/http.js';
 
 const router = express.Router();
 
@@ -46,15 +47,38 @@ function replaceIngredients(db, recipeId, ingredients) {
       throw badRequest('Each ingredient must have a name');
     }
     const name = ing.name.trim();
+    const suggested = getSuggestedCategory(name);
+    const categoryId = Number(ing.category_id) || null;
     insert.run(
       recipeId,
       name,
-      ing.description?.trim() || null,
-      ing.amount?.trim() || null,
-      ing.category_id || getSuggestedCategory(name) || null,
+      textOrNull(ing.description),
+      textOrNull(ing.amount),
+      categoryId || suggested || null,
       ing.position ?? index
     );
+    // An aisle picked in the recipe editor teaches the add bar and later
+    // imports, as one picked on the list does.
+    if (categoryId && categoryId !== suggested) learnCategoryMapping(name, categoryId);
   });
+}
+
+/** Trimmed text, or null when empty or not text. */
+const textOrNull = (value) => (typeof value === 'string' && value.trim() ? value.trim() : null);
+
+/**
+ * The link and serving count a recipe may carry (both optional).
+ * @param {object} body
+ * @returns {{source_url: string|null, servings: number|null}}
+ */
+function recipeExtras(body) {
+  const url = textOrNull(body.source_url);
+  if (url && !/^https?:\/\//i.test(url)) throw badRequest('source_url must be a web link');
+  const servings = body.servings == null || body.servings === '' ? null : Number(body.servings);
+  if (servings !== null && (!Number.isInteger(servings) || servings < 1 || servings > 200)) {
+    throw badRequest('servings must be a whole number from 1 to 200');
+  }
+  return { source_url: url ? url.slice(0, 2000) : null, servings };
 }
 
 /**
@@ -97,6 +121,43 @@ router.get('/', handler('fetching recipes', (req, res) => {
 }));
 
 /**
+ * Turn an import failure into a 422 the app can word from its code.
+ * @param {unknown} error
+ */
+function importFailure(error) {
+  if (error instanceof ImportError) {
+    const failure = new ApiError(422, error.message);
+    failure.body = { error: error.message, code: error.code, title: error.title ?? null };
+    return failure;
+  }
+  return error;
+}
+
+/**
+ * POST /api/recipes/import/preview
+ * Body: { url } or { text, name?, url? }, optionally { choice } for a page
+ * with several recipes. Reads the recipe and returns a draft for review;
+ * writes nothing.
+ */
+router.post('/import/preview', async (req, res, next) => {
+  const { url, text, name, choice } = req.body ?? {};
+  const db = getDatabase();
+  try {
+    if (typeof text === 'string' && text.trim()) {
+      return res.json(previewFromText(db, text.slice(0, 50000), { name, url }));
+    }
+    if (typeof url !== 'string' || !url.trim()) throw badRequest('Send a url or some text');
+    return res.json(await previewFromUrl(db, url.trim(), { choice }));
+  } catch (error) {
+    const failure = importFailure(error);
+    if (failure.body) return res.status(422).json(failure.body);
+    if (failure instanceof ApiError) return res.status(failure.status).json({ error: failure.message });
+    console.error('Error previewing recipe import:', failure);
+    return next(failure);
+  }
+});
+
+/**
  * GET /api/recipes/:id
  * Get a recipe with all its ingredients
  */
@@ -117,11 +178,12 @@ router.post('/', handler('creating recipe', (req, res) => {
     throw badRequest('Recipe name is required');
   }
 
+  const extras = recipeExtras(req.body);
   const db = getDatabase();
   const recipeId = db.transaction(() => {
     const { lastInsertRowid } = db
-      .prepare('INSERT INTO recipes (name, is_regular) VALUES (?, ?)')
-      .run(name.trim(), is_regular ? 1 : 0);
+      .prepare('INSERT INTO recipes (name, is_regular, source_url, servings) VALUES (?, ?, ?, ?)')
+      .run(name.trim(), is_regular ? 1 : 0, extras.source_url, extras.servings);
     replaceIngredients(db, lastInsertRowid, ingredients);
     return lastInsertRowid;
   })();
@@ -153,6 +215,12 @@ router.put('/:id', handler('updating recipe', (req, res) => {
         .run(name.trim(), is_regular ? 1 : 0, id);
     if (result.changes === 0) {
       throw notFound('Recipe not found');
+    }
+    // Link and servings are optional too: only written when sent.
+    if ('source_url' in req.body || 'servings' in req.body) {
+      const extras = recipeExtras(req.body);
+      if ('source_url' in req.body) db.prepare('UPDATE recipes SET source_url = ? WHERE id = ?').run(extras.source_url, id);
+      if ('servings' in req.body) db.prepare('UPDATE recipes SET servings = ? WHERE id = ?').run(extras.servings, id);
     }
     replaceIngredients(db, id, ingredients);
 
