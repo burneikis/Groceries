@@ -12,13 +12,14 @@ import eventEmitter from '../services/events.js';
  *
  * @param {object} [options]
  * @param {boolean} [options.seed=true] - Insert the default categories
+ * @param {object} [options.backup] - Backup settings (default: backups off)
  * @returns {import('express').Express}
  */
-export function createTestApp({ seed = true } = {}) {
+export function createTestApp({ seed = true, backup = { dir: null, intervalHours: 0, keep: 14 } } = {}) {
   closeDatabase();
   initializeDatabase(':memory:');
   if (seed) seedCategories();
-  return createApp({ logRequests: false, publicPath: '/nonexistent-public-dir' });
+  return createApp({ logRequests: false, publicPath: '/nonexistent-public-dir', backup });
 }
 
 /** Tear down the database between tests. */
