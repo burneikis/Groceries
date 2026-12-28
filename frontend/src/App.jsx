@@ -10,13 +10,12 @@ import RecipeEditorView from './components/Recipes/RecipeEditorView'
 import SettingsView from './components/Settings/SettingsView'
 import MealPlanWizard from './components/MealPlan/MealPlanWizard'
 import useStore from './store/useStore'
+import { prefersReducedMotion } from './utils/motion'
 import { tabDirection } from './utils/tabs'
 
 /** Screens deeper than a tab slide in sideways; other screens rise in. */
 const enterAnimation = (pathname) =>
   /^\/recipes\/.+/.test(pathname) ? 'animate-push-in' : 'animate-screen-in'
-
-const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** The screens to show after moving to `location`. */
 function moveTo({ current }, location) {
