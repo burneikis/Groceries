@@ -18,9 +18,11 @@ import useStore from '../../store/useStore'
 import { aisleHue } from '../../utils/aisles'
 import { ChevronIcon } from '../Icons'
 import ItemRow from './ItemRow'
+import SlidingRows from './SlidingRows'
 
 export default function CategorySection({ category, items, defaultCollapsed = false }) {
   const [collapsed, setCollapsed] = useState(defaultCollapsed)
+  const [dragging, setDragging] = useState(false)
   const { reorderItems } = useStore()
   const hue = aisleHue(category.id)
 
@@ -34,6 +36,7 @@ export default function CategorySection({ category, items, defaultCollapsed = fa
   )
 
   const handleDragEnd = (event) => {
+    setDragging(false)
     const { active, over } = event
     if (!over || active.id === over.id) return
 
@@ -69,21 +72,26 @@ export default function CategorySection({ category, items, defaultCollapsed = fa
       </button>
 
       <div className="expander" data-collapsed={collapsed} aria-hidden={collapsed} inert={collapsed}>
-        <div className="-mx-2 px-2">
-          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+        <SlidingRows items={items} paused={dragging}>
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragStart={() => setDragging(true)}
+            onDragCancel={() => setDragging(false)}
+            onDragEnd={handleDragEnd}
+          >
             <SortableContext
               items={uncheckedItems.map((i) => i.id)}
               strategy={verticalListSortingStrategy}
             >
-              {uncheckedItems.map((item) => (
-                <ItemRow key={item.id} item={item} hue={hue} draggable />
+              {/* One list, so a ticked item keeps its row and can slide down.
+                  In two lists React would throw the row away and build a new one. */}
+              {[...uncheckedItems, ...checkedItems].map((item) => (
+                <ItemRow key={item.id} item={item} hue={hue} draggable={!item.checked} />
               ))}
             </SortableContext>
           </DndContext>
-          {checkedItems.map((item) => (
-            <ItemRow key={item.id} item={item} hue={hue} />
-          ))}
-        </div>
+        </SlidingRows>
       </div>
     </section>
   )

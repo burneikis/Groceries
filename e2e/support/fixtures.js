@@ -147,3 +147,45 @@ export async function dragOnto(page, handle, target) {
 export function syncStatus(page) {
   return page.getByText(/^(Offline(, \d+ changes? waiting)?|Syncing)$/);
 }
+
+/**
+ * Record where rows are drawn on every animation frame while `action` runs
+ * and for `settleMs` after it. Returns, for each name, the row's top edge
+ * frame by frame, and whether it stayed the same element throughout.
+ */
+export async function recordRows(page, names, action, settleMs = 1_200) {
+  await page.evaluate((watched) => {
+    // The tick button sits directly inside its row.
+    const find = (name) =>
+      document.querySelector(`button[aria-label="Check ${name}"], button[aria-label="Uncheck ${name}"]`)
+        ?.parentElement;
+    const rows = Object.fromEntries(watched.map((n) => [n, { first: find(n), tops: [], sameRow: true }]));
+    const recording = { rows, on: true };
+    window.__recording = recording;
+    const frame = () => {
+      if (!recording.on) return;
+      for (const name of watched) {
+        const row = find(name);
+        if (row !== rows[name].first) rows[name].sameRow = false;
+        rows[name].tops.push(row ? row.getBoundingClientRect().top : null);
+      }
+      requestAnimationFrame(frame);
+    };
+    frame();
+  }, names);
+  await action();
+  await page.waitForTimeout(settleMs);
+  return page.evaluate(() => {
+    const { rows } = window.__recording;
+    window.__recording.on = false;
+    return Object.fromEntries(
+      Object.entries(rows).map(([name, { tops, sameRow }]) => [name, { tops, sameRow }])
+    );
+  });
+}
+
+/** How many frames showed the row part-way between its first and last place. */
+export function framesInBetween({ tops }) {
+  const [from, to] = [tops[0], tops.at(-1)];
+  return tops.filter((t) => t > Math.min(from, to) + 1 && t < Math.max(from, to) - 1).length;
+}

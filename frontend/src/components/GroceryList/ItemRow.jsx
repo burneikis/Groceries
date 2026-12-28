@@ -18,6 +18,9 @@ export default function ItemRow({ item, hue, draggable = false }) {
 
   const isChecked = !!item.checked
   const showChecked = isChecked || ticking
+  // Moving a row in the page restarts its CSS animations, so these are taken
+  // off in the same render that moves it, or they would play a second time.
+  const popping = ticking && !isChecked
 
   const {
     attributes,
@@ -26,7 +29,11 @@ export default function ItemRow({ item, hue, draggable = false }) {
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: item.id, disabled: !draggable })
+  } = useSortable({
+    id: item.id,
+    // Ticked rows can't be dragged, and nothing can be dropped on them.
+    disabled: { draggable: !draggable, droppable: !draggable },
+  })
 
   const style = draggable
     ? {
@@ -50,7 +57,8 @@ export default function ItemRow({ item, hue, draggable = false }) {
       // Let the tick pop and the line draw across before the item moves.
       setTicking(true)
       setTimeout(() => {
-        Promise.resolve(toggleItemCheck(item.id, true)).finally(() => setTicking(false))
+        toggleItemCheck(item.id, true)
+        setTicking(false)
       }, TICK_DELAY_MS)
     } else {
       toggleItemCheck(item.id, false)
@@ -98,9 +106,10 @@ export default function ItemRow({ item, hue, draggable = false }) {
     <>
       <div
         ref={setNodeRef}
+        data-item-id={item.id}
         style={style}
         className={`relative flex items-center gap-1 min-h-[52px] rounded-xl transition-[background-color,box-shadow] duration-700 ${
-          fresh ? 'animate-row-in' : ''
+          highlight && !showChecked ? 'animate-row-in' : ''
         } ${highlight ? 'bg-soft' : 'bg-bg'} ${
           isDragging ? 'shadow-[0_10px_28px_rgba(0,0,0,.18)] scale-[1.02] !bg-bg' : ''
         }`}
@@ -112,7 +121,7 @@ export default function ItemRow({ item, hue, draggable = false }) {
           className="w-10 h-11 -ml-[9px] flex items-center justify-center flex-none"
         >
           <span className="relative w-[22px] h-[22px]">
-            {ticking && (
+            {popping && (
               <span
                 aria-hidden
                 className="absolute inset-0 rounded-full animate-burst"
@@ -122,7 +131,7 @@ export default function ItemRow({ item, hue, draggable = false }) {
             <span
               aria-hidden
               className={`absolute inset-0 rounded-full border-2 flex items-center justify-center transition-colors duration-250 ${
-                ticking ? 'animate-pop' : ''
+                popping ? 'animate-pop' : ''
               }`}
               style={{ borderColor: hue, background: showChecked ? hue : 'transparent' }}
             >
@@ -137,18 +146,21 @@ export default function ItemRow({ item, hue, draggable = false }) {
           </span>
         </button>
 
-        {isChecked ? (
-          <div className="flex-1 min-w-0 flex items-center gap-2 min-h-[52px] py-[5px] opacity-[.42] transition-opacity duration-400">
-            {details}
-          </div>
-        ) : (
-          <button
-            onClick={() => setEditing(true)}
-            className="flex-1 min-w-0 flex items-center gap-2 min-h-[52px] py-[5px] text-left"
-          >
-            {details}
-          </button>
-        )}
+        {/* Dims along with the tick, so the row already looks ticked when it moves. */}
+        <div
+          className={`flex-1 min-w-0 transition-opacity duration-400 ${showChecked ? 'opacity-[.42]' : ''}`}
+        >
+          {isChecked ? (
+            <div className="flex items-center gap-2 min-h-[52px] py-[5px]">{details}</div>
+          ) : (
+            <button
+              onClick={() => setEditing(true)}
+              className="w-full flex items-center gap-2 min-h-[52px] py-[5px] text-left"
+            >
+              {details}
+            </button>
+          )}
+        </div>
 
         {draggable && (
           <button

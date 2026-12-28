@@ -61,7 +61,7 @@ export default function GroceryListView() {
 
   return (
     <div className="max-w-lg mx-auto">
-      <header className="px-5 pt-[calc(env(safe-area-inset-top,0px)+22px)]">
+      <header className="relative px-5 pt-[calc(env(safe-area-inset-top,0px)+22px)]">
         <SyncStatus />
         {isInitialLoad ? (
           // Same two lines as the sentence, so nothing moves when it arrives.

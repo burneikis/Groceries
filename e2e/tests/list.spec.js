@@ -6,6 +6,8 @@ import {
   categoryGroup,
   itemOrder,
   dragOnto,
+  recordRows,
+  framesInBetween,
 } from '../support/fixtures.js';
 
 test.describe('Grocery list', () => {
@@ -126,6 +128,99 @@ test.describe('Grocery list', () => {
     await bakery.getByRole('button', { name: 'Check Bread' }).click();
     await expect(bakery.getByRole('button', { name: 'Uncheck Bread' })).toBeVisible();
     await expect.poll(() => itemOrder(bakery)).toEqual(['Rolls', 'Bagels', 'Bread']);
+  });
+
+  test.describe('moving ticked items', () => {
+    /** Milk, Eggs, Butter to get; Yogurt then Cream ticked. */
+    const seed = async (page, api) => {
+      const items = {};
+      for (const name of ['Milk', 'Eggs', 'Butter', 'Yogurt', 'Cream']) {
+        items[name] = await api.addItem({ name, category: 'Dairy & Eggs' });
+      }
+      await api.checkItem(items.Cream.id);
+      await api.checkItem(items.Yogurt.id);
+      await page.goto('/');
+      await expect(page.getByRole('button', { name: 'Check Milk' })).toBeVisible();
+      await page.waitForTimeout(600); // the screen itself rises in
+      return items;
+    };
+
+    test('a ticked item slides down and the rows under it close up', async ({ page, api }) => {
+      await seed(page, api);
+      const seen = await recordRows(page, ['Milk', 'Eggs', 'Butter', 'Yogurt'], () =>
+        page.getByRole('button', { name: 'Check Milk' }).click()
+      );
+
+      expect(await itemOrder(categoryGroup(page, 'Dairy & Eggs'))).toEqual(
+        ['Eggs', 'Butter', 'Milk', 'Yogurt', 'Cream']
+      );
+      for (const name of ['Milk', 'Eggs', 'Butter']) {
+        expect(framesInBetween(seen[name]), `${name} slides`).toBeGreaterThan(3);
+        expect(seen[name].sameRow, `${name} is not rebuilt`).toBe(true);
+      }
+      // Nothing that keeps its place may twitch.
+      expect(new Set(seen.Yogurt.tops).size).toBe(1);
+    });
+
+    test('an unticked item slides back up', async ({ page, api }) => {
+      await seed(page, api);
+      await page.getByRole('button', { name: 'Uncheck Cream' }).scrollIntoViewIfNeeded();
+      const seen = await recordRows(page, ['Cream', 'Yogurt'], () =>
+        page.getByRole('button', { name: 'Uncheck Cream' }).click()
+      );
+      expect(seen.Cream.tops.at(-1)).toBeLessThan(seen.Cream.tops[0]);
+      for (const name of ['Cream', 'Yogurt']) {
+        expect(framesInBetween(seen[name]), `${name} slides`).toBeGreaterThan(3);
+        expect(seen[name].sameRow).toBe(true);
+      }
+    });
+
+    test('the list keeps still while a tick is being saved', async ({ page, api }) => {
+      await seed(page, api);
+      await page.route('**/api/items/*/check', async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 1_000));
+        await route.continue();
+      });
+      const seen = await recordRows(
+        page,
+        ['Milk', 'Yogurt'],
+        async () => {
+          await page.getByRole('button', { name: 'Check Milk' }).click();
+          await expect(page.getByText('Syncing', { exact: true })).toBeVisible();
+        },
+        2_000
+      );
+      await expect(page.getByText('Syncing', { exact: true })).toHaveCount(0);
+      expect(new Set(seen.Yogurt.tops).size).toBe(1);
+      // Milk only ever moves down.
+      expect(seen.Milk.tops).toEqual([...seen.Milk.tops].sort((a, b) => a - b));
+    });
+
+    test('a change from another phone does not interrupt a slide', async ({ page, api }) => {
+      const items = await seed(page, api);
+      const seen = await recordRows(page, ['Milk', 'Butter'], async () => {
+        await page.getByRole('button', { name: 'Check Milk' }).click();
+        await expect(page.getByRole('button', { name: 'Uncheck Milk' })).toBeVisible();
+        await api.checkItem(items.Butter.id);
+      });
+      expect(await itemOrder(categoryGroup(page, 'Dairy & Eggs'))).toEqual(
+        ['Eggs', 'Butter', 'Milk', 'Yogurt', 'Cream']
+      );
+      expect(framesInBetween(seen.Milk)).toBeGreaterThan(3);
+      expect(seen.Milk.tops).toEqual([...seen.Milk.tops].sort((a, b) => a - b));
+      expect(seen.Butter.sameRow).toBe(true);
+    });
+
+    test('items move without sliding when less motion is asked for', async ({ page, api }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await seed(page, api);
+      const seen = await recordRows(page, ['Milk', 'Eggs'], () =>
+        page.getByRole('button', { name: 'Check Milk' }).click()
+      );
+      expect(seen.Milk.tops.at(-1)).toBeGreaterThan(seen.Milk.tops[0]);
+      expect(framesInBetween(seen.Milk)).toBe(0);
+      expect(framesInBetween(seen.Eggs)).toBe(0);
+    });
   });
 
   test('edits an item name, quantity and category', async ({ page, api }) => {
