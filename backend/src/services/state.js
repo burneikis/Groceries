@@ -18,7 +18,14 @@ export const TABLES = [
   'recurring_items',
   'items',
   'item_category_mappings',
+  'tick_log',
 ];
+
+/**
+ * Tables added after backups already existed. A backup without one is still
+ * valid, and restoring it leaves that table as it is.
+ */
+export const OPTIONAL_TABLES = new Set(['tick_log']);
 
 /**
  * The whole database as plain JSON: every row of every table, ids included,
@@ -61,6 +68,7 @@ function validate(backup) {
     if (!TABLES.includes(name)) throw badRequest(`Unknown table "${name}" in backup`);
   }
   for (const name of TABLES) {
+    if (tables[name] === undefined && OPTIONAL_TABLES.has(name)) continue;
     if (!Array.isArray(tables[name])) throw badRequest(`Backup table "${name}" must be an array`);
     if (tables[name].some((row) => !row || typeof row !== 'object' || Array.isArray(row))) {
       throw badRequest(`Every row in "${name}" must be an object`);
@@ -87,6 +95,7 @@ class Rollback extends Error {}
  */
 export function importState(db, backup, { dryRun = false } = {}) {
   const tables = validate(backup);
+  const included = TABLES.filter((table) => tables[table]);
 
   const previous = {
     recipeIds: db.prepare('SELECT id FROM recipes').all().map((r) => r.id),
@@ -94,11 +103,11 @@ export function importState(db, backup, { dryRun = false } = {}) {
   };
 
   const replace = db.transaction(() => {
-    for (const table of [...TABLES].reverse()) {
+    for (const table of [...included].reverse()) {
       db.prepare(`DELETE FROM ${table}`).run();
     }
 
-    for (const table of TABLES) {
+    for (const table of included) {
       const allowed = columnsOf(db, table);
       const statements = new Map();
 
@@ -134,7 +143,7 @@ export function importState(db, backup, { dryRun = false } = {}) {
     if (!(error instanceof Rollback)) throw error;
   }
 
-  const counts = Object.fromEntries(TABLES.map((t) => [t, tables[t].length]));
+  const counts = Object.fromEntries(included.map((t) => [t, tables[t].length]));
   return { counts, previous };
 }
 

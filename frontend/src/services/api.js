@@ -136,17 +136,18 @@ export const itemsApi = {
     method: 'PUT',
     body: JSON.stringify({ ...item, ...(base ? { base } : {}), changeId }),
   }),
-  toggleCheck: (id, checked, changeId) => request(`/items/${id}/check`, {
+  /** @param {number} at - when it was ticked (ms); the server learns the shop order from it */
+  toggleCheck: (id, checked, changeId, at) => request(`/items/${id}/check`, {
     method: 'PATCH',
-    body: JSON.stringify({ checked, changeId }),
+    body: JSON.stringify({ checked, at, changeId }),
   }),
   delete: (id, changeId) => request(`/items/${id}`, {
     method: 'DELETE',
     body: JSON.stringify({ changeId }),
   }),
-  deleteChecked: (ids, changeId) => request('/items/checked', {
+  deleteChecked: (ids, changeId, at) => request('/items/checked', {
     method: 'DELETE',
-    body: JSON.stringify({ ids, changeId }),
+    body: JSON.stringify({ ids, at, changeId }),
   }),
   reorder: (items, changeId) => request('/items/reorder', {
     method: 'PUT',

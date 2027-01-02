@@ -69,6 +69,27 @@ const MIGRATIONS = [
     database.exec('ALTER TABLE recipes ADD COLUMN source_url TEXT');
     database.exec('ALTER TABLE recipes ADD COLUMN servings INTEGER');
   },
+  // Start the tick log from the answers kept for replays, which still hold
+  // about the last week of ticks.
+  (database) => {
+    database.exec(`
+      INSERT INTO tick_log (action, item_id, name, category_id, at)
+      SELECT
+        CASE WHEN method = 'DELETE' THEN 'clear'
+             WHEN json_extract(body, '$.checked') THEN 'tick'
+             ELSE 'untick' END,
+        json_extract(body, '$.id'),
+        json_extract(body, '$.name'),
+        json_extract(body, '$.category_id'),
+        created_at
+      FROM processed_changes
+      WHERE status = 200 AND (
+        (method = 'PATCH' AND path LIKE '/api/items/%/check')
+        OR (method = 'DELETE' AND path = '/api/items/checked')
+      )
+      ORDER BY created_at, rowid
+    `);
+  },
 ];
 
 /**

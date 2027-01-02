@@ -188,7 +188,7 @@ describe('processQueue', () => {
     await queueMutation('items.deleteChecked', { ids: [1, 2, 3] });
     await processQueue();
 
-    expect(itemsApi.deleteChecked).toHaveBeenCalledWith([1, 2, 3], expect.any(String));
+    expect(itemsApi.deleteChecked).toHaveBeenCalledWith([1, 2, 3], expect.any(String), undefined);
   });
 
   it('drops entries whose temporary id was never resolved', async () => {
@@ -251,13 +251,15 @@ describe('a patchy connection', () => {
       .mockRejectedValueOnce(new NetworkError(null, 'timeout'))
       .mockResolvedValueOnce({});
 
-    await queueMutation('items.toggleCheck', { id: 3, checked: true }, undefined, 'tick-1');
+    await queueMutation('items.toggleCheck', { id: 3, checked: true, at: 1234 }, undefined, 'tick-1');
     await processQueue();
     await processQueue();
 
     // Same id both times: if the first try did reach the server, the server
     // knows the second is a retry and does not apply it twice.
     expect(itemsApi.toggleCheck.mock.calls.map((c) => c[2])).toEqual(['tick-1', 'tick-1']);
+    // The tick keeps the time it was made, however late it is sent.
+    expect(itemsApi.toggleCheck.mock.calls.map((c) => c[3])).toEqual([1234, 1234]);
   });
 
   it('gives an entry queued by an older version an id, and keeps it for retries', async () => {
@@ -292,7 +294,7 @@ describe('a patchy connection', () => {
     // ...so it is sent, not dropped as an orphan, on the next try.
     const second = await processQueue();
     expect(second).toMatchObject({ synced: 1, failed: 0, remaining: 0 });
-    expect(itemsApi.toggleCheck).toHaveBeenLastCalledWith(55, true, expect.any(String));
+    expect(itemsApi.toggleCheck).toHaveBeenLastCalledWith(55, true, expect.any(String), undefined);
   });
 
   it('keeps an item whose new aisle could not be saved, without the aisle', async () => {
@@ -326,7 +328,7 @@ describe('a patchy connection', () => {
 
     const result = await first;
     expect(await second).toBe(result);
-    expect(itemsApi.toggleCheck).toHaveBeenCalledWith(2, true, expect.any(String));
+    expect(itemsApi.toggleCheck).toHaveBeenCalledWith(2, true, expect.any(String), undefined);
     expect(result.remaining).toBe(0);
   });
 

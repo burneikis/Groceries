@@ -1,6 +1,7 @@
 import { selectItemsByIds } from '../db/queries.js';
 import { learnCategoryMapping } from './categorization.js';
 import { placeItem } from './itemPlacement.js';
+import { loadShopOrder } from './shopOrder.js';
 
 /** Default number of dinners suggested per week. */
 export const DEFAULT_COUNT = 4;
@@ -117,7 +118,8 @@ export function insertRecurringItems(db, rows, { startPosition } = {}) {
 
 /**
  * Insert template rows (recipe ingredients or recurring items) as list items,
- * placing each next to any unchecked duplicate and learning its category.
+ * placing each next to any unchecked duplicate or in shop order, and learning
+ * its category.
  * Assumes an open transaction.
  *
  * @param {import('better-sqlite3').Database} db
@@ -137,11 +139,13 @@ function insertListItems(db, rows, { startPosition, recipeId = null, recipeName 
   `);
 
   let nextPosition = startPosition ?? nextItemPosition(db);
+  const shopOrder = loadShopOrder(db);
 
   return rows.map((row) => {
     const { position, categoryId } = placeItem(db, row.name, row.category_id || null, {
       fallbackPosition: nextPosition,
-      preferGivenCategory: Boolean(row.category_id)
+      preferGivenCategory: Boolean(row.category_id),
+      shopOrder,
     });
     if (position === nextPosition) nextPosition++;
 

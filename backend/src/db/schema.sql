@@ -89,6 +89,18 @@ CREATE TABLE IF NOT EXISTS item_category_mappings (
   FOREIGN KEY (category_id) REFERENCES categories(id)
 );
 
+-- Every tick, untick and "clear ticked", kept to learn the order things are
+-- picked up in the shop. `at` is when it happened on the phone (ms). No
+-- foreign keys: the log outlives the items it mentions.
+CREATE TABLE IF NOT EXISTS tick_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  action TEXT NOT NULL CHECK (action IN ('tick', 'untick', 'clear')),
+  item_id INTEGER,
+  name TEXT,
+  category_id INTEGER,
+  at INTEGER NOT NULL
+);
+
 -- Indexes live in indexes.sql: they are applied after migrations, because
 -- some of them cover columns that migrations add to older databases.
 

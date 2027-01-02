@@ -64,7 +64,7 @@ const ACTIONS = {
     refs: ['id', 'item.category_id?', 'base.category_id?'],
   },
   'items.toggleCheck': {
-    run: (d, changeId) => itemsApi.toggleCheck(d.id, d.checked, changeId),
+    run: (d, changeId) => itemsApi.toggleCheck(d.id, d.checked, changeId, d.at),
     refs: ['id'],
   },
   'items.delete': {
@@ -72,7 +72,7 @@ const ACTIONS = {
     refs: ['id'],
   },
   'items.deleteChecked': {
-    run: (d, changeId) => itemsApi.deleteChecked(d.ids, changeId),
+    run: (d, changeId) => itemsApi.deleteChecked(d.ids, changeId, d.at),
     refs: ['ids[]'],
   },
   'items.reorder': {

@@ -6,6 +6,7 @@ A full-stack Progressive Web App for managing shared grocery lists with offline 
 
 - **Shared Grocery Lists**: Manage items across devices with real-time sync
 - **Smart Categorization**: Learns from your usage to auto-categorize items
+- **Shop Order**: Learns the order you tick things off in the shop and adds new items in that order
 - **Recipe Management**: Store recipes and add ingredients to your list in one tap
 - **Recipe Import**: Paste a recipe link (or the ingredient text) and the editor opens filled in: names, amounts, notes, servings and guessed aisles, ready to review before saving. On iPhone, a Shortcut adds it to Safari's share sheet ([setup](docs/recipe-import-shortcut.md))
 - **"What's for dinner?" Wizard**: Weekly dinner plan drawn from your regular recipes, favouring ones you have not cooked recently
@@ -337,6 +338,17 @@ The system learns from your behavior to automatically categorize items:
 - Picking an aisle for a recipe ingredient teaches it too
 - Imported recipes use the same history, also for wordier names ("red onion" takes onion's aisle), then fall back to a built-in word list for the default aisle names; guesses show an outlined aisle dot until you confirm them
 
+## Shop Order
+
+New items (typed, from a recipe or from the dinner wizard) are slotted into their aisle in the order you usually pick things up:
+- Every tick is logged with the time it was made, even if the phone was offline
+- Only real shops count: at least 5 minutes long, with ticks at 5 or more separate moments. A trip ends at "Clear ticked" or after 30 minutes without a tick. Ticking everything off at home is ignored
+- The newest shop wins for the items it included; other items keep their place
+- An item never bought before goes after the most similar one ("baby cos lettuce" after "cos lettuce"), or last in its aisle
+- Items already on the list never move, so you can still drag them
+
+The rules are in `backend/src/services/shopOrder.js`.
+
 ## Database
 
 The backend uses SQLite with the following tables:
@@ -347,6 +359,7 @@ The backend uses SQLite with the following tables:
 - **recipe_plan_history** - Log of dinners picked in the wizard
 - **recurring_items** - Recurring items offered in the dinner wizard
 - **item_category_mappings** - Learning table for auto-categorization
+- **tick_log** - When items were ticked and cleared, for the shop order
 
 The database is automatically initialized on first run with foreign key constraints enabled. All queries use prepared statements for SQL injection prevention.
 

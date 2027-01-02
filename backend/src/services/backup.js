@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { notFound, badRequest } from '../utils/http.js';
-import { BACKUP_FORMAT, BACKUP_VERSION, TABLES } from './state.js';
+import { BACKUP_FORMAT, BACKUP_VERSION, OPTIONAL_TABLES, TABLES } from './state.js';
 
 /**
  * Database backups: consistent copies of the SQLite file, made by the server
@@ -91,7 +91,8 @@ function readTables(db) {
   );
   const tables = {};
   for (const table of TABLES) {
-    tables[table] = existing.has(table) ? db.prepare(`SELECT * FROM ${table} ORDER BY id`).all() : [];
+    if (existing.has(table)) tables[table] = db.prepare(`SELECT * FROM ${table} ORDER BY id`).all();
+    else if (!OPTIONAL_TABLES.has(table)) tables[table] = [];
   }
   return tables;
 }

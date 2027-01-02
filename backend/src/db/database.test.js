@@ -75,6 +75,7 @@ describe('initializeDatabase', () => {
 
   it('does not log SQL unless SQL_DEBUG is set', () => {
     const log = vi.spyOn(console, 'log');
+    log.mockClear(); // the first start's messages
     initializeDatabase(dbFile());
     getDatabase().prepare('SELECT 1').get();
 
@@ -164,6 +165,31 @@ describe('migrations', () => {
     expect(() => db.prepare('SELECT * FROM recipe_imports').all()).not.toThrow();
   });
 
+  it('starts the tick log from the stored answers to recent ticks', () => {
+    const path = dbFile();
+    initializeDatabase(path);
+    const db = getDatabase();
+    db.pragma('user_version = 4');
+    const add = db.prepare(
+      'INSERT INTO processed_changes (change_id, method, path, status, body, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+    );
+    const milk = { id: 7, name: 'Milk', category_id: 8 };
+    add.run('b', 'PATCH', '/api/items/7/check', 200, JSON.stringify({ ...milk, checked: 0 }), 2000);
+    add.run('a', 'PATCH', '/api/items/7/check', 200, JSON.stringify({ ...milk, checked: 1 }), 1000);
+    add.run('c', 'PATCH', '/api/items/9/check', 404, '{"error":"Item not found"}', 3000);
+    add.run('d', 'PATCH', '/api/recipes/1/regular', 200, '{"id":1}', 4000);
+    add.run('e', 'DELETE', '/api/items/checked', 200, '{"deletedCount":1}', 5000);
+    add.run('f', 'DELETE', '/api/items/7', 204, null, 6000);
+    closeDatabase();
+
+    const rows = initializeDatabase(path).prepare('SELECT action, item_id, name, category_id, at FROM tick_log ORDER BY id').all();
+    expect(rows).toEqual([
+      { action: 'tick', item_id: 7, name: 'Milk', category_id: 8, at: 1000 },
+      { action: 'untick', item_id: 7, name: 'Milk', category_id: 8, at: 2000 },
+      { action: 'clear', item_id: null, name: null, category_id: null, at: 5000 },
+    ]);
+  });
+
   it('tolerates a database that already has the columns but no user_version', () => {
     const path = dbFile();
     initializeDatabase(path);
@@ -181,6 +207,7 @@ describe('migrations', () => {
     closeDatabase();
 
     const log = vi.spyOn(console, 'log');
+    log.mockClear(); // the first start's messages
     initializeDatabase(path);
 
     expect(getDatabase().pragma('user_version', { simple: true })).toBe(version);

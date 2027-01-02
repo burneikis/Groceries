@@ -9,3 +9,4 @@ CREATE INDEX IF NOT EXISTS idx_recipe_ingredients_recipe ON recipe_ingredients(r
 CREATE INDEX IF NOT EXISTS idx_recipes_regular ON recipes(is_regular);
 CREATE INDEX IF NOT EXISTS idx_recipe_plan_history_recipe
   ON recipe_plan_history(recipe_id, planned_at DESC);
+CREATE INDEX IF NOT EXISTS idx_tick_log_at ON tick_log(at);

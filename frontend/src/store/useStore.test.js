@@ -200,7 +200,7 @@ describe('toggling an item', () => {
     expect(state().items.find((i) => i.id === 1).checked).toBe(1);
     expect((await db.getSyncQueue())[0]).toMatchObject({
       action: 'items.toggleCheck',
-      data: { id: 1, checked: true },
+      data: { id: 1, checked: true, at: expect.any(Number) },
     });
   });
 });
@@ -365,7 +365,7 @@ describe('deleting checked items', () => {
     await state().deleteCheckedItems();
 
     expect(state().items.map((i) => i.id)).toEqual([2]);
-    expect(itemsApi.deleteChecked).toHaveBeenCalledWith([1, 3], expect.any(String));
+    expect(itemsApi.deleteChecked).toHaveBeenCalledWith([1, 3], expect.any(String), expect.any(Number));
   });
 
   it('queues the same scoped id list when offline', async () => {
@@ -375,7 +375,7 @@ describe('deleting checked items', () => {
 
     expect((await db.getSyncQueue())[0]).toMatchObject({
       action: 'items.deleteChecked',
-      data: { ids: [1, 3] },
+      data: { ids: [1, 3], at: expect.any(Number) },
     });
   });
 
@@ -702,7 +702,7 @@ describe('remote change handling', () => {
 
     await state().handleRemoteChange({
       type: 'items-deleted-checked',
-      data: { ids: [1, 3] },
+      data: { ids: [1, 3], at: expect.any(Number) },
     });
 
     expect(state().items.map((i) => i.id)).toEqual([2]);
@@ -881,7 +881,7 @@ describe('shopping on a patchy connection', () => {
     expect(queue).toHaveLength(1);
     expect(queue[0]).toMatchObject({
       action: 'items.toggleCheck',
-      data: { id: 1, checked: true },
+      data: { id: 1, checked: true, at: expect.any(Number) },
       changeId: itemsApi.toggleCheck.mock.calls[0][2],
     });
   });

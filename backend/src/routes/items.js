@@ -7,6 +7,7 @@ import { propagateCategory } from '../services/categorySync.js';
 import { placeItem } from '../services/itemPlacement.js';
 import { loadItems } from '../services/mealplan.js';
 import { emitRecurringUpdates } from '../services/recurring.js';
+import { logClear, logTick } from '../services/shopOrder.js';
 import { badRequest, handler, notFound } from '../utils/http.js';
 
 const router = express.Router();
@@ -179,7 +180,7 @@ router.put('/reorder', handler('reordering items', (req, res) => {
  * Note: must come before /:id so "checked" is not matched as an id
  */
 router.delete('/checked', handler('deleting checked items', (req, res) => {
-  const { ids, changeId } = req.body ?? {};
+  const { ids, changeId, at } = req.body ?? {};
   const db = getDatabase();
 
   let deletedIds;
@@ -196,7 +197,10 @@ router.delete('/checked', handler('deleting checked items', (req, res) => {
 
   if (deletedIds.length > 0) {
     const placeholders = Array(deletedIds.length).fill('?').join(',');
-    db.prepare(`DELETE FROM items WHERE id IN (${placeholders})`).run(...deletedIds);
+    db.transaction(() => {
+      db.prepare(`DELETE FROM items WHERE id IN (${placeholders})`).run(...deletedIds);
+      logClear(db, at);
+    })();
   }
 
   eventEmitter.emitChange('items-deleted-checked', { ids: deletedIds }, changeId);
@@ -275,18 +279,19 @@ router.put('/:id', handler('updating item', (req, res) => {
  * PATCH /api/items/:id/check
  * Toggle the checked status of an item, repositioning it within its category:
  * newly checked items go to the top of the checked group, unchecked items to
- * the bottom of the unchecked group.
+ * the bottom of the unchecked group. `at` is when it was ticked (ms), which
+ * can be well before now if the phone was offline.
  */
 router.patch('/:id/check', handler('toggling item check', (req, res) => {
   const { id } = req.params;
-  const { checked, changeId } = req.body;
+  const { checked, changeId, at } = req.body;
 
   if (typeof checked !== 'boolean') {
     throw badRequest('checked must be a boolean');
   }
 
   const db = getDatabase();
-  const item = db.prepare('SELECT category_id FROM items WHERE id = ?').get(id);
+  const item = db.prepare('SELECT id, name, category_id, checked FROM items WHERE id = ?').get(id);
   if (!item) {
     throw notFound('Item not found');
   }
@@ -306,6 +311,7 @@ router.patch('/:id/check', handler('toggling item check', (req, res) => {
       SET checked = ?, position_in_list = ?, updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
     `).run(checked ? 1 : 0, position, id);
+    if (Boolean(item.checked) !== checked) logTick(db, item, checked, at);
   })();
 
   const updatedItem = itemById(db, id);

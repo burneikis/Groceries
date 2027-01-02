@@ -666,6 +666,7 @@ const useStore = create((set, get) => {
 
     toggleItemCheck: (id, checked) => {
       const previous = get().items.find((i) => i.id === id);
+      const at = Date.now();
 
       return mutate({
         optimistic: async () => {
@@ -683,8 +684,8 @@ const useStore = create((set, get) => {
           const updated = get().items.find((i) => i.id === id);
           if (updated) await db.saveItem(updated);
         },
-        remote: (changeId) => itemsApi.toggleCheck(id, checked, changeId),
-        queue: () => ({ action: 'items.toggleCheck', data: { id, checked } }),
+        remote: (changeId) => itemsApi.toggleCheck(id, checked, changeId, at),
+        queue: () => ({ action: 'items.toggleCheck', data: { id, checked, at } }),
         revert: async () => {
           if (!previous) return;
           set((s) => ({ items: sortItems(s.items.map((i) => (i.id === id ? previous : i))) }));
@@ -738,6 +739,7 @@ const useStore = create((set, get) => {
     deleteCheckedItems: () => {
       const checkedIds = get().items.filter((i) => i.checked).map((i) => i.id);
       const previous = get().items;
+      const at = Date.now();
 
       return mutate({
         optimistic: async () => {
@@ -746,8 +748,8 @@ const useStore = create((set, get) => {
         },
         // Scope the delete to the ids we actually saw checked, so a replay
         // cannot remove items somebody else checked in the meantime.
-        remote: (changeId) => itemsApi.deleteChecked(checkedIds, changeId),
-        queue: () => ({ action: 'items.deleteChecked', data: { ids: checkedIds } }),
+        remote: (changeId) => itemsApi.deleteChecked(checkedIds, changeId, at),
+        queue: () => ({ action: 'items.deleteChecked', data: { ids: checkedIds, at } }),
         revert: async () => {
           set({ items: previous });
           await db.saveItems(previous);

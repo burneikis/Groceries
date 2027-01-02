@@ -39,7 +39,7 @@ describe('GET /api/state', () => {
     expect(backup).toMatchObject({ format: 'groceries-backup', version: 1 });
     expect(Object.keys(backup.tables).sort()).toEqual([
       'categories', 'item_category_mappings', 'items', 'recipe_ingredients',
-      'recipe_plan_history', 'recipes', 'recurring_items',
+      'recipe_plan_history', 'recipes', 'recurring_items', 'tick_log',
     ]);
     expect(backup.tables.categories).toHaveLength(10);
     expect(backup.tables.items).toHaveLength(4);
@@ -94,6 +94,16 @@ describe('PUT /api/state', () => {
     expect((await importState(empty)).status).toBe(200);
     expect((await request(app).get('/api/items')).body).toEqual([]);
     expect((await request(app).get('/api/categories')).body).toEqual([]);
+  });
+
+  it('takes a backup from before the tick log, and keeps the log', async () => {
+    await seed();
+    const backup = await exportState();
+    const { tick_log: log, ...tables } = backup.tables;
+    expect(log).toHaveLength(1);
+
+    expect((await importState({ ...backup, tables })).status).toBe(200);
+    expect((await exportState()).tables.tick_log).toEqual(log);
   });
 
   it('checks a backup without changing anything on a dry run', async () => {
